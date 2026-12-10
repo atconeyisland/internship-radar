@@ -1,9 +1,15 @@
-# Candidate
-- Degree/year: B.Tech CSE, 3rd year, graduating <year>
-- Target roles: SDE intern (backend / full-stack preferred), open to ML-adjacent
-- Locations allowed: <cities / remote / countries>
-- Work authorization: <e.g. India citizen; need sponsorship for US? yes/no>
-- Available: <start month - end month>
-- Skills: <languages, frameworks, tools>
-- Projects: <2-4 one-line summaries with stack>
-- Dealbreakers: <e.g. unpaid, onsite outside allowed locations, grad-only roles>
+# Profile template
+- Degree/year: BTech (CSE), 3rd year
+- Graduation window: 2024-2028
+- Target roles: SDE & ML roles
+- Allowed locations: Onsite/hybrid in any city in India; remote worldwide
+- Work authorization: Indian Citizen
+- Availability window: Jan 2027-Dec 2027
+- Skills: Python, TypeScript; React, Express, FastAPI, Node.js, Prisma; PyTorch, scikit-learn, MediaPipe, OpenCV, NumPy, Pandas, Matplotlib; SQLite, MySQL, Leaflet.js, Docker, Git, Linux.
+- Experience: No prior professional experience
+- Projects:
+  - Insights: Built a React/TypeScript, Express, Prisma, and SQLite portfolio-tracking platform with watchlists, personalized alerts, and AI-assisted market insights.
+  - Signify: Built a Python real-time Indian Sign Language recognition model that converts webcam-detected static alphabet signs to text and speech; resume reports 99.99% accuracy.
+  - INDIC (NMT): Built and trained a Transformer translation engine in PyTorch for English-to-Hindi, Tamil, and Telugu; reported BLEU scores of 6.45, 16.78, and 11.71 respectively.
+  - RFP Memory Agent: Built a Python RFP agent with structured memory, deterministic handling of stale/conflicting facts, and offline contract tests and guardrail evaluations.
+- Dealbreakers: None specified

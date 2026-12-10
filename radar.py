@@ -3,7 +3,7 @@
 
 Pulls open roles straight from ATS public APIs (Greenhouse, Lever, Ashby) and the
 Simplify community feed, filters them, dedupes against a persisted state file,
-scores new ones against profile.md, and emails a digest.
+scores new ones against profile.md (Gemini free tier, or keywords), and emails a digest.
 
 A role that disappears from the live API is closed by definition, which is what
 removes the "stale / already filled" problem you get from search-based discovery.
@@ -20,6 +20,7 @@ import re
 import smtplib
 import ssl
 import sys
+import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
@@ -42,6 +43,13 @@ TAG_RE = re.compile(r"<[^>]+>")
 WS_RE = re.compile(r"\s+")
 
 log = logging.getLogger("radar")
+
+
+def normalize_url_key(url: str | None) -> str:
+    if not url:
+        return ""
+    base = re.sub(r"[?#].*$", "", url.lower()).rstrip("/")
+    return re.sub(r"/(?:apply|application)$", "", base)
 
 
 # ----------------------------------------------------------------------------
@@ -106,10 +114,7 @@ class Job:
 
     @property
     def url_key(self) -> str:
-        if not self.url:
-            return ""
-        base = re.sub(r"[?#].*$", "", self.url.lower()).rstrip("/")
-        return re.sub(r"/apply$", "", base)
+        return normalize_url_key(self.url)
 
 
 # ----------------------------------------------------------------------------
@@ -123,19 +128,33 @@ def fetch_greenhouse(session: requests.Session, slug: str) -> list[Job]:
     )
     resp.raise_for_status()
     jobs = []
-    for item in resp.json().get("jobs", []):
-        jobs.append(
-            Job(
-                source="greenhouse",
-                company=slug,
-                job_id=str(item["id"]),
-                title=item.get("title", ""),
-                location=(item.get("location") or {}).get("name", ""),
-                url=item.get("absolute_url", ""),
-                description=clean_text(item.get("content")),
-                posted_at=item.get("first_published") or item.get("updated_at"),
+    payload = resp.json()
+    if not isinstance(payload, dict) or not isinstance(payload.get("jobs"), list):
+        raise ValueError("unexpected Greenhouse response")
+    for item in payload["jobs"]:
+        if not isinstance(item, dict):
+            continue
+        try:
+            job_id = item.get("id")
+            title = item.get("title")
+            if job_id is None or not isinstance(title, str):
+                continue
+            location = item.get("location")
+            location_name = location.get("name", "") if isinstance(location, dict) else ""
+            jobs.append(
+                Job(
+                    source="greenhouse",
+                    company=slug,
+                    job_id=str(job_id),
+                    title=title,
+                    location=str(location_name or ""),
+                    url=str(item.get("absolute_url") or ""),
+                    description=clean_text(item.get("content")),
+                    posted_at=item.get("first_published") or item.get("updated_at"),
+                )
             )
-        )
+        except (AttributeError, TypeError, ValueError) as exc:
+            log.warning("skipping malformed Greenhouse item: %s", exc)
     return jobs
 
 
@@ -145,72 +164,93 @@ def fetch_lever(session: requests.Session, slug: str) -> list[Job]:
     )
     resp.raise_for_status()
     jobs = []
-    for item in resp.json():
-        cats = item.get("categories") or {}
-        location = cats.get("location") or ", ".join(cats.get("allLocations") or [])
-        jobs.append(
-            Job(
-                source="lever",
-                company=slug,
-                job_id=str(item["id"]),
-                title=item.get("text", ""),
-                location=location or "",
-                url=item.get("hostedUrl") or item.get("applyUrl") or "",
-                description=clean_text(item.get("descriptionPlain")),
-                posted_at=epoch_to_iso(item.get("createdAt")),
+    payload = resp.json()
+    if not isinstance(payload, list):
+        raise ValueError("unexpected Lever response")
+    for item in payload:
+        if not isinstance(item, dict):
+            continue
+        try:
+            job_id = item.get("id")
+            title = item.get("text")
+            if job_id is None or not isinstance(title, str):
+                continue
+            cats = item.get("categories")
+            cats = cats if isinstance(cats, dict) else {}
+            all_locations = cats.get("allLocations")
+            all_locations = all_locations if isinstance(all_locations, list) else []
+            location = cats.get("location") or ", ".join(str(v) for v in all_locations)
+            jobs.append(
+                Job(
+                    source="lever",
+                    company=slug,
+                    job_id=str(job_id),
+                    title=title,
+                    location=str(location or ""),
+                    url=str(item.get("hostedUrl") or item.get("applyUrl") or ""),
+                    description=clean_text(item.get("descriptionPlain")),
+                    posted_at=epoch_to_iso(item.get("createdAt")),
+                )
             )
-        )
+        except (AttributeError, TypeError, ValueError) as exc:
+            log.warning("skipping malformed Lever item: %s", exc)
     return jobs
 
 
 def fetch_ashby(session: requests.Session, slug: str) -> list[Job]:
-    resp = session.get(
-        f"https://api.ashbyhq.com/posting-api/job-board/{slug}", timeout=30
-    )
-    resp.raise_for_status()
-    jobs = []
-    for item in resp.json().get("jobs", []):
-        if item.get("isListed") is False:
-            continue
-        url = item.get("jobUrl") or item.get("applyUrl") or ""
-        jobs.append(
-            Job(
-                source="ashby",
-                company=slug,
-                job_id=str(item.get("id") or url),
-                title=item.get("title", ""),
-                location=item.get("location", "") or "",
-                url=url,
-                description=clean_text(
-                    item.get("descriptionPlain") or item.get("descriptionHtml")
-                ),
-                posted_at=item.get("publishedAt"),
-            )
+    from jobradar.providers.ashby import fetch_ashby as fetch_ashby_provider
+
+    return [
+        Job(
+            source=job.source,
+            company=job.company,
+            job_id=job.source_job_id or job.id,
+            title=job.title,
+            location=job.location,
+            url=job.url,
+            description=job.description,
+            posted_at=job.posted_at,
         )
-    return jobs
+        for job in fetch_ashby_provider(session, slug)
+    ]
 
 
 def fetch_simplify(session: requests.Session, url: str) -> list[Job]:
     resp = session.get(url, timeout=90)
     resp.raise_for_status()
     jobs = []
-    for item in resp.json():
-        if not item.get("active") or not item.get("is_visible", True):
+    payload = resp.json()
+    if not isinstance(payload, list):
+        raise ValueError("unexpected Simplify response")
+    for item in payload:
+        if not isinstance(item, dict) or item.get("active") is not True or item.get("is_visible") is not True:
             continue
-        terms = ", ".join(item.get("terms") or [])
-        jobs.append(
-            Job(
-                source="simplify",
-                company=item.get("company_name", ""),
-                job_id=str(item.get("id") or item.get("url")),
-                title=item.get("title", ""),
-                location=", ".join(item.get("locations") or []),
-                url=item.get("url", ""),
-                description=f"Terms: {terms}. Sponsorship: {item.get('sponsorship', 'unknown')}.",
-                posted_at=epoch_to_iso(item.get("date_posted")),
-                category=item.get("category", "") or "",
+        try:
+            terms_raw = item.get("terms")
+            terms_raw = terms_raw if isinstance(terms_raw, list) else []
+            locations_raw = item.get("locations")
+            locations_raw = locations_raw if isinstance(locations_raw, list) else []
+            terms = ", ".join(str(v) for v in terms_raw)
+            title = item.get("title")
+            company = item.get("company_name")
+            job_url = item.get("url")
+            if not isinstance(title, str) or not isinstance(company, str) or not isinstance(job_url, str):
+                continue
+            jobs.append(
+                Job(
+                    source="simplify",
+                    company=company,
+                    job_id=str(item.get("id") or job_url),
+                    title=title,
+                    location=", ".join(str(v) for v in locations_raw),
+                    url=job_url,
+                    description=f"Terms: {terms}. Sponsorship: {item.get('sponsorship', 'unknown')}.",
+                    posted_at=epoch_to_iso(item.get("date_posted")),
+                    category=str(item.get("category") or ""),
+                )
             )
-        )
+        except (AttributeError, TypeError, ValueError) as exc:
+            log.warning("skipping malformed Simplify item: %s", exc)
     return jobs
 
 
@@ -265,7 +305,12 @@ class Filters:
             return False
         if self.locations and job.location:
             loc = job.location.lower()
-            if not any(s in loc for s in self.locations):
+            if not any(
+                bool(re.search(r"\bindia\b", loc))
+                if s.strip().lower() == "india"
+                else s.lower() in loc
+                for s in self.locations
+            ):
                 return False
         if self.categories and job.category and job.category.lower() not in self.categories:
             return False
@@ -308,12 +353,36 @@ def prune_state(state: dict, days: int) -> None:
     }
 
 
+def refresh_profile_scores(state: dict, profile: str) -> int:
+    profile_hash = hashlib.sha256(profile.encode("utf-8")).hexdigest()
+    if state.get("scoring_profile_hash") == profile_hash:
+        return 0
+
+    refreshed = 0
+    for record in state.get("jobs", {}).values():
+        if record.get("status") != "skipped":
+            continue
+        record["status"] = "pending"
+        for field in ("score", "reason", "scored_by"):
+            record.pop(field, None)
+        refreshed += 1
+
+    state["scoring_profile_hash"] = profile_hash
+    if refreshed:
+        log.info("profile changed; re-queued %d skipped roles for scoring", refreshed)
+    return refreshed
+
+
 def sync_state(state: dict, jobs: list[Job]) -> list[Job]:
     """Register jobs seen this run; return those still awaiting an email decision."""
     records = state.setdefault("jobs", {})
     today = now_utc().date().isoformat()
     seen_fp = {r["fp"] for r in records.values() if r.get("fp")}
-    seen_uk = {r["uk"] for r in records.values() if r.get("uk")}
+    seen_uk = {
+        url_key
+        for r in records.values()
+        if (url_key := normalize_url_key(r.get("url") or r.get("uk")))
+    }
     pending: list[Job] = []
 
     for job in jobs:
@@ -356,48 +425,64 @@ SYSTEM_PROMPT = (
 )
 
 
+class RateLimited(Exception):
+    """Provider quota hit; stop scoring this run and resume on the next one."""
+
+
+class ConfigError(Exception):
+    """Misconfiguration (bad key, wrong model name). Retrying will not help."""
+
+
 class Scorer:
+    """provider: 'gemini' (free tier LLM scoring) or 'keywords' (no key needed)."""
+
     def __init__(self, cfg: dict, profile: str):
         self.profile = profile
-        self.model = cfg.get("model", "claude-haiku-5-5")
+        self.provider = str(cfg.get("provider", "keywords")).lower()
+        self.model = cfg.get("model", "gemini-3.5-flash-lite")
+        self.min_interval = float(cfg.get("min_interval_seconds", 0))
         self.boost = [k.lower() for k in cfg.get("boost_keywords") or []]
-        self.client = None
-        if cfg.get("use_llm", True):
-            if os.environ.get("ANTHROPIC_API_KEY"):
-                import anthropic
+        self.session = make_session()
+        self.api_key = None
+        self._last_call = 0.0
 
-                self.client = anthropic.Anthropic(max_retries=3, timeout=60.0)
-            else:
-                log.warning("use_llm is on but ANTHROPIC_API_KEY is unset; using keyword scoring")
+        if self.provider == "gemini":
+            self.api_key = os.environ.get("GEMINI_API_KEY")
+            if not self.api_key:
+                log.warning("provider=gemini but GEMINI_API_KEY is unset; using keyword scoring")
+                self.provider = "keywords"
+        elif self.provider != "keywords":
+            log.warning("unknown scoring provider %r; using keyword scoring", self.provider)
+            self.provider = "keywords"
 
     @property
     def uses_llm(self) -> bool:
-        return self.client is not None
+        return self.provider == "gemini"
 
     def score(self, job: Job) -> tuple[int, str, str]:
-        if self.client:
-            try:
-                score, reason = self._llm(job)
-                return score, reason, "llm"
-            except Exception as exc:
-                log.warning("LLM scoring failed for %s (%s); falling back", job.key, exc)
-        score, reason = self._heuristic(job)
-        return score, reason, "keywords"
+        if self.provider == "keywords":
+            score, reason = self._heuristic(job)
+            return score, reason, "keywords"
+        try:
+            score, reason = self._gemini(job)
+            return score, reason, "gemini"
+        except (RateLimited, ConfigError):
+            raise
+        except Exception as exc:
+            log.warning("Gemini scoring failed for %s (%s); falling back", job.key, exc)
+            score, reason = self._heuristic(job)
+            return score, reason, "keywords"
 
-    def _llm(self, job: Job) -> tuple[int, str]:
-        message = (
+    def _message(self, job: Job) -> str:
+        return (
             f"<profile>\n{self.profile}\n</profile>\n"
             f"<posting>\nCompany: {job.company}\nTitle: {job.title}\n"
             f"Location: {job.location or 'unspecified'}\n"
             f"Description: {job.description or 'n/a'}\n</posting>"
         )
-        resp = self.client.messages.create(
-            model=self.model,
-            max_tokens=300,
-            system=SYSTEM_PROMPT,
-            messages=[{"role": "user", "content": message}],
-        )
-        text = "".join(b.text for b in resp.content if getattr(b, "type", "") == "text")
+
+    @staticmethod
+    def _parse(text: str) -> tuple[int, str]:
         match = re.search(r"\{.*\}", text, re.S)
         if not match:
             raise ValueError("no JSON object in model output")
@@ -408,6 +493,43 @@ class Scorer:
         if flags:
             reason += " | flags: " + "; ".join(flags)
         return score, reason
+
+    def _pace(self) -> None:
+        wait = self.min_interval - (time.monotonic() - self._last_call)
+        if wait > 0:
+            time.sleep(wait)
+        self._last_call = time.monotonic()
+
+    def _gemini(self, job: Job) -> tuple[int, str]:
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/{self.model}:generateContent"
+        body = {
+            "systemInstruction": {"parts": [{"text": SYSTEM_PROMPT}]},
+            "contents": [{"role": "user", "parts": [{"text": self._message(job)}]}],
+            "generationConfig": {
+                "temperature": 0,
+                "maxOutputTokens": 300,
+                "responseMimeType": "application/json",
+            },
+        }
+        for attempt in range(3):
+            self._pace()
+            resp = self.session.post(
+                url, json=body, headers={"x-goog-api-key": self.api_key}, timeout=60
+            )
+            if resp.status_code == 429:
+                time.sleep(15 * (attempt + 1))
+                continue
+            if resp.status_code in (401, 403, 404) or (
+                resp.status_code == 400 and "API key" in resp.text
+            ):
+                raise ConfigError(
+                    f"Gemini rejected the request ({resp.status_code}): check GEMINI_API_KEY "
+                    f"and scoring.model={self.model!r}. {resp.text[:200]}"
+                )
+            resp.raise_for_status()
+            parts = resp.json()["candidates"][0]["content"]["parts"]
+            return self._parse("".join(p.get("text", "") for p in parts))
+        raise RateLimited("Gemini returned 429 on every retry")
 
     def _heuristic(self, job: Job) -> tuple[int, str]:
         text = f"{job.title} {job.description}".lower()
@@ -500,6 +622,22 @@ def send_email(subject: str, text_body: str, html_body: str) -> None:
         srv.send_message(msg)
 
 
+def print_dry_run_diagnostics(jobs: list[Job], records: dict, threshold: int) -> None:
+    scored = [
+        (job, records[job.key]["score"], records[job.key].get("reason", ""))
+        for job in jobs
+        if "score" in records.get(job.key, {})
+    ]
+    scored.sort(key=lambda row: (-row[1], row[0].company.casefold(), row[0].title.casefold()))
+    print(f"No roles met the scoring threshold ({threshold}).")
+    if not scored:
+        print("No roles were scored in this run.")
+        return
+    print("Highest-scoring roles below the threshold:")
+    for job, score, reason in scored[:5]:
+        print(f"[{score}] {job.title} - {job.company} | {reason}")
+
+
 # ----------------------------------------------------------------------------
 # main
 # ----------------------------------------------------------------------------
@@ -508,12 +646,50 @@ def main() -> int:
     parser.add_argument(
         "--dry-run", action="store_true", help="print the digest; no email, no state write"
     )
+    parser.add_argument(
+        "--check-sources", action="store_true", help="fetch configured targets once and print results"
+    )
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 
     cfg = yaml.safe_load(CONFIG_PATH.read_text("utf-8")) or {}
+
+    if args.check_sources:
+        session = make_session()
+        tasks: list[tuple[str, str]] = []
+        for kind, targets in (cfg.get("sources") or {}).items():
+            if kind not in FETCHERS:
+                print(f"{kind}\t-\tFAIL\t0\tunknown source type")
+                continue
+            tasks.extend((kind, str(target)) for target in (targets or []))
+        if not tasks:
+            print("No sources configured")
+            return 1
+        failures: dict[tuple[str, str], str] = {}
+        counts: dict[tuple[str, str], int] = {}
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            futures = {pool.submit(FETCHERS[kind], session, target): (kind, target) for kind, target in tasks}
+            for future in as_completed(futures):
+                kind, target = futures[future]
+                try:
+                    jobs = future.result()
+                    counts[(kind, target)] = len(jobs)
+                except Exception as exc:
+                    failures[(kind, target)] = str(exc)
+        print("type\ttarget\tstatus\tjob_count\terror")
+        for kind, target in tasks:
+            key = (kind, target)
+            if key in failures:
+                print(f"{kind}\t{target}\tFAIL\t0\t{failures[key]}")
+            else:
+                print(f"{kind}\t{target}\tOK\t{counts[key]}\t")
+        return 1 if len(failures) == len(tasks) else 0
+
     profile = PROFILE_PATH.read_text("utf-8") if PROFILE_PATH.exists() else ""
+    if re.search(r"\bTODO\b", profile, re.I):
+        log.warning("profile.md still contains TODO fields; scoring may be unreliable")
     state = load_state()
+    refresh_profile_scores(state, profile)
     records = state.setdefault("jobs", {})
 
     fetched, failures, total = fetch_all(cfg)
@@ -540,12 +716,20 @@ def main() -> int:
     scorer = Scorer(scfg, profile)
     unscored = [j for j in pending if "score" not in records[j.key]]
     if scorer.uses_llm:
-        unscored = unscored[: int(scfg.get("max_llm_calls_per_run", 80))]
-    for job in unscored:
-        score, reason, by = scorer.score(job)
-        rec = records[job.key]
-        rec["score"], rec["reason"], rec["scored_by"] = score, reason, by
-    log.info("scored %d postings (llm=%s)", len(unscored), scorer.uses_llm)
+        unscored = unscored[: int(scfg.get("max_llm_calls_per_run", 40))]
+    scored = 0
+    try:
+        for job in unscored:
+            score, reason, by = scorer.score(job)
+            rec = records[job.key]
+            rec["score"], rec["reason"], rec["scored_by"] = score, reason, by
+            scored += 1
+    except RateLimited as exc:
+        log.warning("rate limited after %d postings (%s); the rest resume next run", scored, exc)
+    except ConfigError as exc:
+        log.error("%s", exc)
+        return 1
+    log.info("scored %d postings (provider=%s)", scored, scorer.provider)
 
     threshold = int(scfg.get("threshold", 60))
     candidates: list[Job] = []
@@ -581,6 +765,8 @@ def main() -> int:
                 exit_code = 1
     else:
         log.info("nothing new above threshold")
+        if args.dry_run:
+            print_dry_run_diagnostics(pending, records, threshold)
 
     if not args.dry_run:
         save_state(state)

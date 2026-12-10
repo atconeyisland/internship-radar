@@ -1,4 +1,20 @@
-﻿__pycache__/
+__pycache__/
 .venv/
 *.tmp
 .env
+.env.*
+!.env.example
+secrets/
+credentials.json
+*.key
+*.pem
+*.p12
+*.pfx
+*.password
+*.passwd
+applicant.yaml
+resumes/
+playwright state
+playwright-state/
+data/jobs.sqlite3
+data/resume.md

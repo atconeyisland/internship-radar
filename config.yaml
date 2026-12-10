@@ -3,29 +3,60 @@
 #   jobs.lever.co/<slug>        | jobs.ashbyhq.com/<slug>
 # If a company's page is embedded in its own site, view-source and search for "greenhouse", "lever" or "ashby".
 sources:
-  greenhouse: [stripe, databricks, airbnb]
-  lever: [palantir]
-  ashby: [openai, ramp]
+  greenhouse: [groww, druva, inmobi]
+  lever: [meesho, cred, zeta, fampay]
+  ashby: [atlan, certa, navi]
   simplify:
     - https://raw.githubusercontent.com/SimplifyJobs/Summer2027-Internships/dev/.github/scripts/listings.json
 
 filters:
-  title_include: "\\b(intern|internship|trainee|co-?op)\\b"
+  title_include: "\\bintern(ship)?\\b"
   title_exclude: "\\b(senior|staff|principal|manager|director|phd|mba|marketing|sales|recruit\\w*|legal|finance|hr)\\b"
-  # Substring match on the location string. Empty list = no location filter.
-  # Roles with a blank location always pass. Example: ["india", "hyderabad", "bengaluru", "remote"]
-  locations_include: []
+  # Include India-wide roles and remote roles worldwide; India is a whole-word match.
+  # City aliases cover ATS boards that omit the country; blank locations pass.
+  locations_include:
+    - india
+    - remote
+    - bengaluru
+    - bangalore
+    - hyderabad
+    - ahmedabad
+    - jaipur
+    - mumbai
+    - pune
+    - delhi
+    - gurgaon
+    - gurugram
+    - noida
+    - chennai
+    - kolkata
+    - kochi
+    - coimbatore
+    - indore
+    - surat
+    - vadodara
+    - bhubaneswar
+    - chandigarh
   # Only applies to the Simplify feed (values: software, hardware, ...). Empty = all.
   simplify_categories: [software]
-  max_age_days: 45
+  # ATS results are live; a wider window captures older listings still open on the board.
+  max_age_days: 90
 
 scoring:
-  use_llm: true
-  model: claude-haiku-5-5
-  threshold: 60            # only roles scoring >= this get emailed
-  max_llm_calls_per_run: 80  # the first-run backlog drains over several runs
+  provider: gemini          # gemini | keywords
+  # Use a Flash / Flash-Lite model ID listed in AI Studio (aistudio.google.com/rate-limit).
+  # Model names change; if the run says "model not found", update this line.
+  model: gemini-3.5-flash-lite
+  min_interval_seconds: 6   # spacing between calls to stay under the free per-minute limit
+  threshold: 60
+  max_llm_calls_per_run: 40 # the rest drains on later runs
   max_per_email: 40
   boost_keywords: [software, sde, swe, backend, back-end, full stack, full-stack, frontend, python, java, golang, distributed, platform, infrastructure, machine learning]
 
 state:
   prune_days: 45
+
+tiers:
+  A: []
+  B: []
+  C: []   # company name lists

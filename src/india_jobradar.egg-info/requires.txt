@@ -1,0 +1,5 @@
+requests>=2.32
+PyYAML>=6.0
+typer>=0.12
+rich>=13.9
+pyperclip>=1.9
