@@ -8,6 +8,8 @@ sources:
   ashby: [atlan, certa, navi]
   simplify:
     - https://raw.githubusercontent.com/SimplifyJobs/Summer2027-Internships/dev/.github/scripts/listings.json
+  google_jobs:
+    - "software engineering internship OR machine learning internship"
 
 filters:
   title_include: "\\bintern(ship)?\\b"

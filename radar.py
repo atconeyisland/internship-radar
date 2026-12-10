@@ -32,6 +32,7 @@ import requests
 import yaml
 from requests.adapters import HTTPAdapter
 from urllib3.util.retry import Retry
+from jobradar.providers.google_jobs import GoogleJobsProvider
 
 ROOT = Path(__file__).resolve().parent
 CONFIG_PATH = ROOT / "config.yaml"
@@ -254,12 +255,38 @@ def fetch_simplify(session: requests.Session, url: str) -> list[Job]:
     return jobs
 
 
+def fetch_google_jobs(session: requests.Session, query: str) -> list[Job]:
+    jobs = GoogleJobsProvider(session=session).search(query, "India")
+    return [
+        Job(
+            source="google_jobs",
+            company=job.company,
+            job_id=job.source_job_id or job.id,
+            title=job.title,
+            location=job.location,
+            url=job.url,
+            description=job.description,
+            posted_at=job.posted_at,
+        )
+        for job in jobs
+    ]
+
+
 FETCHERS = {
     "greenhouse": fetch_greenhouse,
     "lever": fetch_lever,
     "ashby": fetch_ashby,
     "simplify": fetch_simplify,
+    "google_jobs": fetch_google_jobs,
 }
+
+
+def source_targets(kind: str, targets: list[str] | None) -> list[str]:
+    configured = list(targets or [])
+    if kind == "google_jobs" and len(configured) > 1:
+        log.warning("Google Jobs is limited to one query per run; ignoring extras")
+        return configured[:1]
+    return configured
 
 
 def fetch_all(cfg: dict) -> tuple[list[Job], list[str], int]:
@@ -269,7 +296,12 @@ def fetch_all(cfg: dict) -> tuple[list[Job], list[str], int]:
         if kind not in FETCHERS:
             log.warning("unknown source type %r in config, skipping", kind)
             continue
-        tasks.extend((kind, target) for target in (targets or []))
+        if kind == "google_jobs" and not os.environ.get("SERPAPI_API_KEY"):
+            log.warning(
+                "optional Google Jobs source skipped: SERPAPI_API_KEY is unset"
+            )
+            continue
+        tasks.extend((kind, target) for target in source_targets(kind, targets))
 
     jobs: list[Job] = []
     failures: list[str] = []
@@ -657,12 +689,18 @@ def main() -> int:
     if args.check_sources:
         session = make_session()
         tasks: list[tuple[str, str]] = []
+        skipped: dict[tuple[str, str], str] = {}
         for kind, targets in (cfg.get("sources") or {}).items():
             if kind not in FETCHERS:
                 print(f"{kind}\t-\tFAIL\t0\tunknown source type")
                 continue
-            tasks.extend((kind, str(target)) for target in (targets or []))
-        if not tasks:
+            for target in source_targets(kind, targets):
+                key = (kind, str(target))
+                if kind == "google_jobs" and not os.environ.get("SERPAPI_API_KEY"):
+                    skipped[key] = "SERPAPI_API_KEY is unset"
+                else:
+                    tasks.append(key)
+        if not tasks and not skipped:
             print("No sources configured")
             return 1
         failures: dict[tuple[str, str], str] = {}
@@ -683,7 +721,9 @@ def main() -> int:
                 print(f"{kind}\t{target}\tFAIL\t0\t{failures[key]}")
             else:
                 print(f"{kind}\t{target}\tOK\t{counts[key]}\t")
-        return 1 if len(failures) == len(tasks) else 0
+        for (kind, target), reason in skipped.items():
+            print(f"{kind}\t{target}\tSKIP\t0\t{reason}")
+        return 1 if tasks and len(failures) == len(tasks) else 0
 
     profile = PROFILE_PATH.read_text("utf-8") if PROFILE_PATH.exists() else ""
     if re.search(r"\bTODO\b", profile, re.I):
@@ -694,7 +734,7 @@ def main() -> int:
 
     fetched, failures, total = fetch_all(cfg)
     if total == 0:
-        log.error("no sources configured")
+        log.error("no sources configured or enabled; check optional provider keys")
         return 1
     if len(failures) == total:
         log.error("every source failed; check network or slugs")
@@ -710,6 +750,11 @@ def main() -> int:
     log.info("fetched %d, %d match filters", len(fetched), len(accepted))
 
     pending = sync_state(state, list(accepted.values()))
+    log.info(
+        "state: %d pending, %d accepted already handled",
+        len(pending),
+        len(accepted) - len(pending),
+    )
     prune_state(state, int((cfg.get("state") or {}).get("prune_days", 45)))
 
     scfg = cfg.get("scoring") or {}
@@ -764,7 +809,11 @@ def main() -> int:
                 log.exception("email send failed; roles stay pending for the next run")
                 exit_code = 1
     else:
-        log.info("nothing new above threshold")
+        log.info(
+            "nothing new above threshold (pending=%d, newly_scored=%d)",
+            len(pending),
+            scored,
+        )
         if args.dry_run:
             print_dry_run_diagnostics(pending, records, threshold)
 

@@ -53,6 +53,87 @@ def test_fetchers(fetcher, payload):
     assert all(isinstance(job, radar.Job) for job in jobs)
 
 
+def test_fetch_google_jobs_adapts_provider_results(monkeypatch):
+    from jobradar.models import Job as ProviderJob
+
+    provider_job = ProviderJob(
+        id="google_jobs:listing-1",
+        title="Software Engineering Intern",
+        company="Acme",
+        location="Bengaluru, India",
+        work_mode="hybrid",
+        ctc_lpa=None,
+        notice_period=None,
+        source="google_jobs",
+        url="https://example.com/job/1",
+        description="Python and backend engineering",
+        source_job_id="listing-1",
+    )
+
+    class FakeGoogleJobsProvider:
+        def __init__(self, session):
+            assert session is test_session
+
+        def search(self, query, city):
+            assert query == "software engineering internship"
+            assert city == "India"
+            return [provider_job]
+
+    test_session = Mock()
+    monkeypatch.setattr(radar, "GoogleJobsProvider", FakeGoogleJobsProvider)
+    jobs = radar.fetch_google_jobs(test_session, "software engineering internship")
+
+    assert jobs == [
+        radar.Job(
+            source="google_jobs",
+            company="Acme",
+            job_id="listing-1",
+            title="Software Engineering Intern",
+            location="Bengaluru, India",
+            url="https://example.com/job/1",
+            description="Python and backend engineering",
+        )
+    ]
+
+
+def test_fetch_all_skips_google_jobs_without_api_key(monkeypatch, caplog):
+    monkeypatch.delenv("SERPAPI_API_KEY", raising=False)
+
+    jobs, failures, total = radar.fetch_all(
+        {"sources": {"google_jobs": ["software engineering internship"]}}
+    )
+
+    assert jobs == []
+    assert failures == []
+    assert total == 0
+    assert "SERPAPI_API_KEY is unset" in caplog.text
+
+
+def test_fetch_all_limits_google_jobs_to_one_query(monkeypatch):
+    monkeypatch.setenv("SERPAPI_API_KEY", "test")
+    test_session = Mock()
+    searched = []
+
+    class FakeGoogleJobsProvider:
+        def __init__(self, session):
+            assert session is test_session
+
+        def search(self, query, city):
+            searched.append((query, city))
+            return []
+
+    monkeypatch.setattr(radar, "make_session", lambda: test_session)
+    monkeypatch.setattr(radar, "GoogleJobsProvider", FakeGoogleJobsProvider)
+    jobs, failures, total = radar.fetch_all(
+        {"sources": {"google_jobs": ["first query", "second query"]}}
+    )
+
+    assert jobs == []
+    assert failures == []
+    assert total == 1
+    assert searched == [("first query", "India")]
+
+
 def test_filters(monkeypatch):
     cfg = {"filters": {"title_include": r"\bintern(ship)?\b", "title_exclude": r"senior", "locations_include": ["remote", "india"], "simplify_categories": ["software"], "max_age_days": 45}}
     flt = radar.Filters(cfg)

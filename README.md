@@ -53,8 +53,14 @@ application status. The legacy `python radar.py` workflow remains independent.
 
 The GitHub Actions workflow in `.github/workflows/radar.yml` runs `radar.py`
 every six hours and emails newly discovered jobs that pass the existing scoring
-threshold. Configure repository secrets `SMTP_USER`, `SMTP_PASSWORD`, and
-`MAIL_TO`; `GEMINI_API_KEY` is optional and enables Gemini scoring. You can run
-it immediately from the repository's **Actions** tab with **Run workflow**.
-This scheduled email uses the configured Greenhouse, Lever, Ashby, and
-Simplify sources; Google Jobs is not part of this email workflow.
+threshold. It checks the configured Greenhouse, Lever, Ashby, and Simplify
+sources, plus one India-wide Google Jobs query per run. Add repository secrets
+`SMTP_USER`, `SMTP_PASSWORD`, and `MAIL_TO` for email, `SERPAPI_API_KEY` for
+Google Jobs, and optionally `GEMINI_API_KEY` for Gemini scoring. Without
+`SERPAPI_API_KEY`, Google Jobs is explicitly skipped and the other sources
+continue. The SerpApi query runs at most four times per day on the scheduled
+workflow; usage is subject to your account's quota. Add these under the
+repository's **Settings → Secrets and variables → Actions**. You can trigger a
+run from the repository's **Actions** tab with **Run workflow**.
+Manual runs also make one Google Jobs request each, in addition to the scheduled
+requests.
