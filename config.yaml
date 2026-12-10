@@ -1,0 +1,31 @@
+# Slugs come from careers-page URLs:
+#   boards.greenhouse.io/<slug> | job-boards.greenhouse.io/<slug>
+#   jobs.lever.co/<slug>        | jobs.ashbyhq.com/<slug>
+# If a company's page is embedded in its own site, view-source and search for "greenhouse", "lever" or "ashby".
+sources:
+  greenhouse: [stripe, databricks, airbnb]
+  lever: [palantir]
+  ashby: [openai, ramp]
+  simplify:
+    - https://raw.githubusercontent.com/SimplifyJobs/Summer2027-Internships/dev/.github/scripts/listings.json
+
+filters:
+  title_include: "\\b(intern|internship|trainee|co-?op)\\b"
+  title_exclude: "\\b(senior|staff|principal|manager|director|phd|mba|marketing|sales|recruit\\w*|legal|finance|hr)\\b"
+  # Substring match on the location string. Empty list = no location filter.
+  # Roles with a blank location always pass. Example: ["india", "hyderabad", "bengaluru", "remote"]
+  locations_include: []
+  # Only applies to the Simplify feed (values: software, hardware, ...). Empty = all.
+  simplify_categories: [software]
+  max_age_days: 45
+
+scoring:
+  use_llm: true
+  model: claude-haiku-5-5
+  threshold: 60            # only roles scoring >= this get emailed
+  max_llm_calls_per_run: 80  # the first-run backlog drains over several runs
+  max_per_email: 40
+  boost_keywords: [software, sde, swe, backend, back-end, full stack, full-stack, frontend, python, java, golang, distributed, platform, infrastructure, machine learning]
+
+state:
+  prune_days: 45
