@@ -488,6 +488,21 @@
    "uk": "https://www.pinterestcareers.com/jobs",
    "url": "https://www.pinterestcareers.com/jobs/?gh_jid=8443043"
   },
+  "simplify:RTX:2472978d-ee5c-4534-8ed1-1c8ec9bbeaf7": {
+   "company": "RTX",
+   "first_seen": "2026-12-10",
+   "fp": "50ef67f4a1753469",
+   "last_seen": "2026-12-10",
+   "location": "Remote in USA",
+   "reason": "keyword match x3",
+   "score": 83,
+   "scored_by": "keywords",
+   "sent_at": "2026-12-10T16:34:26+00:00",
+   "status": "sent",
+   "title": "Software Engineer Co-op",
+   "uk": "https://globalhr.wd5.myworkdayjobs.com/rec_rtx_ext_gateway/job/us-tx-richardson-c17--1717-cityline-dr--cityline-c17/part-time-co-op---software-engineer---remote-_01893003",
+   "url": "https://globalhr.wd5.myworkdayjobs.com/rec_rtx_ext_gateway/job/US-TX-RICHARDSON-C17--1717-Cityline-Dr--CITYLINE-C17/Part-Time-Co-op---Software-Engineer---Remote-_01893003"
+  },
   "simplify:Rescale:0feea282-5624-4bf3-8f10-5263e077bd59": {
    "company": "Rescale",
    "first_seen": "2026-12-10",
