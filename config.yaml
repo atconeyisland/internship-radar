@@ -9,10 +9,22 @@ sources:
   simplify:
     - https://raw.githubusercontent.com/SimplifyJobs/Summer2027-Internships/dev/.github/scripts/listings.json
   google_jobs:
-    - "software engineering internship OR machine learning internship"
+    - >-
+      ("SDE intern" OR "SDE internship" OR "SWE intern" OR "SWE internship"
+      OR "software engineer intern" OR "software engineering internship"
+      OR "software developer intern" OR "software development intern"
+      OR "software dev intern" OR "engineering intern"
+      OR "full stack intern" OR "full-stack intern" OR "fullstack intern"
+      OR "backend intern" OR "back-end intern" OR "back end intern"
+      OR "frontend intern" OR "front-end intern" OR "front end intern"
+      OR "machine learning intern" OR "machine learning internship"
+      OR "ML intern" OR "AI intern" OR "data engineer intern"
+      OR "platform engineer intern" OR "DevOps intern" OR "SRE intern"
+      OR "application developer intern" OR "web developer intern"
+      OR "mobile developer intern" OR "Android intern" OR "iOS intern")
 
 filters:
-  title_include: "\\bintern(ship)?\\b"
+  title_include: "\\b(intern|internship|co[- ]?op)\\b"
   title_exclude: "\\b(senior|staff|principal|manager|director|phd|mba|marketing|sales|recruit\\w*|legal|finance|hr)\\b"
   # Include India-wide roles and remote roles worldwide; India is a whole-word match.
   # City aliases cover ATS boards that omit the country; blank locations pass.
@@ -53,12 +65,83 @@ scoring:
   threshold: 60
   max_llm_calls_per_run: 40 # the rest drains on later runs
   max_per_email: 40
-  boost_keywords: [software, sde, swe, backend, back-end, full stack, full-stack, frontend, python, java, golang, distributed, platform, infrastructure, machine learning]
+  boost_keywords:
+    - software
+    - "software engineer"
+    - "software engineering"
+    - "software developer"
+    - "software development"
+    - "software dev"
+    - sde
+    - swe
+    - engineer
+    - engineering
+    - "full stack"
+    - full-stack
+    - fullstack
+    - backend
+    - back-end
+    - "back end"
+    - frontend
+    - front-end
+    - "front end"
+    - "machine learning"
+    - machine-learning
+    - ml
+    - "artificial intelligence"
+    - ai
+    - "data engineer"
+    - "data engineering"
+    - "platform engineer"
+    - devops
+    - sre
+    - "cloud engineer"
+    - "systems engineer"
+    - "web developer"
+    - "application developer"
+    - "mobile developer"
+    - android
+    - ios
+    - python
+    - java
+    - golang
+    - distributed
+    - infrastructure
 
 state:
   prune_days: 45
 
 tiers:
-  A: []
+  A:
+    - Google
+    - Alphabet
+    - Microsoft
+    - Amazon
+    - AWS
+    - Apple
+    - Meta
+    - Meta Platforms
+    - Facebook
+    - NVIDIA
+    - Adobe
+    - Oracle
+    - Salesforce
+    - Uber
+    - Atlassian
+    - IBM
+    - Intel
+    - Cisco
+    - Qualcomm
+    - Bloomberg
+    - ServiceNow
+    - SAP
+    - Samsung
+    - Stripe
+    - PayPal
+    - Walmart
+    - VMware
+    - Broadcom
+    - Workday
+    - Netflix
   B: []
-  C: []   # company name lists
+  C: []

@@ -65,4 +65,6 @@ quota. Add these under the
 repository's **Settings → Secrets and variables → Actions**. You can trigger a
 run from the repository's **Actions** tab with **Run workflow**.
 Manual runs also make one Google Jobs request each, in addition to the scheduled
-requests.
+requests. Email results are ordered by `tiers.A`, then `tiers.B`, then
+`tiers.C`, and finally unlisted companies; fit score breaks ties within a tier.
+The starter `tiers.A` list contains established global technology companies.

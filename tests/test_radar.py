@@ -5,6 +5,7 @@ from unittest.mock import Mock
 
 import pytest
 import requests
+import yaml
 
 import radar
 
@@ -264,12 +265,81 @@ def test_keyword_scoring_and_drain_across_runs(monkeypatch):
     assert scorer.score(job)[0] >= 60
 
 
+def test_config_title_filter_accepts_common_sde_and_ml_intern_titles():
+    cfg = yaml.safe_load(radar.CONFIG_PATH.read_text(encoding="utf-8"))
+    filters = radar.Filters(cfg)
+    titles = (
+        "SDE Intern",
+        "Software Dev Intern",
+        "Software Developer Intern",
+        "Engineering Intern",
+        "Fullstack Intern",
+        "Machine Learning Intern",
+        "ML Intern",
+        "Software Developer Co-op",
+    )
+
+    assert all(
+        filters.accept(radar.Job("test", "Acme", title, title, "Bengaluru, India", ""))
+        for title in titles
+    )
+
+
+def test_keyword_scoring_matches_abbreviations_as_words():
+    scorer = radar.Scorer(
+        {"provider": "keywords", "boost_keywords": ["ml", "ai", "swe"]}, ""
+    )
+    irrelevant = radar.Job("a", "Acme", "1", "HTML Intern", "", "", "email available")
+    relevant = radar.Job("a", "Acme", "2", "ML Intern", "", "", "AI and SWE")
+
+    assert scorer.score(irrelevant)[0] == 35
+    assert scorer.score(relevant)[0] > scorer.score(irrelevant)[0]
+
+
 def test_email_render_sanitizes():
     job = radar.Job("a", "<Acme>", "1", "<Intern>", "R&D", "javascript://bad")
     subject, text, html = radar.render_email([(job, 70, "<strong>reason</strong>")])
     assert "70" in subject
     assert "&lt;Acme&gt;" in html and "<Acme>" not in html
     assert "javascript://" not in html
+
+
+def test_company_tier_precedes_fit_score_and_normalizes_company_suffixes():
+    preferred_one = radar.Job(
+        "ashby", "Google India Pvt. Ltd.", "1", "SWE Intern", "India", ""
+    )
+    preferred_two = radar.Job(
+        "greenhouse", "Microsoft Corporation", "2", "SDE Intern", "India", ""
+    )
+    other = radar.Job("lever", "Acme", "3", "Software Intern", "India", "")
+    records = {
+        preferred_one.key: {"score": 70},
+        preferred_two.key: {"score": 80},
+        other.key: {"score": 99},
+    }
+
+    ordered = radar.sort_candidates(
+        [other, preferred_one, preferred_two],
+        records,
+        {"A": ["Google", "Microsoft"], "B": [], "C": []},
+    )
+
+    assert [job.company for job in ordered] == [
+        "Microsoft Corporation",
+        "Google India Pvt. Ltd.",
+        "Acme",
+    ]
+
+
+def test_email_subject_reports_maximum_score_after_company_priority_sort():
+    global_company = radar.Job("a", "Google", "1", "SWE Intern", "India", "")
+    startup = radar.Job("b", "Acme", "2", "SWE Intern", "India", "")
+
+    subject, _, _ = radar.render_email(
+        [(global_company, 70, "good fit"), (startup, 99, "great fit")]
+    )
+
+    assert "top score 99" in subject
 
 
 def test_dry_run_diagnostics_show_top_scores(capsys):

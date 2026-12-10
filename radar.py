@@ -442,6 +442,53 @@ def sync_state(state: dict, jobs: list[Job]) -> list[Job]:
     return pending
 
 
+COMPANY_SUFFIXES = {
+    "co",
+    "corp",
+    "corporation",
+    "inc",
+    "incorporated",
+    "limited",
+    "llc",
+    "ltd",
+    "plc",
+    "private",
+    "pvt",
+}
+
+
+def normalize_company_name(company: str) -> str:
+    words = re.findall(r"[a-z0-9]+", company.casefold())
+    return " ".join(word for word in words if word not in COMPANY_SUFFIXES)
+
+
+def company_tier_rank(company: str, tiers: dict) -> int:
+    normalized_company = normalize_company_name(company)
+    for rank, tier in enumerate(("A", "B", "C")):
+        for preferred in tiers.get(tier) or []:
+            if not isinstance(preferred, str):
+                continue
+            normalized_preferred = normalize_company_name(preferred)
+            if normalized_preferred and (
+                normalized_company == normalized_preferred
+                or normalized_company.startswith(f"{normalized_preferred} ")
+            ):
+                return rank
+    return 3
+
+
+def sort_candidates(candidates: list[Job], records: dict, tiers: dict) -> list[Job]:
+    return sorted(
+        candidates,
+        key=lambda job: (
+            company_tier_rank(job.company, tiers),
+            -records[job.key]["score"],
+            job.company.casefold(),
+            job.title.casefold(),
+        ),
+    )
+
+
 # ----------------------------------------------------------------------------
 # scoring
 # ----------------------------------------------------------------------------
@@ -566,10 +613,16 @@ class Scorer:
     def _heuristic(self, job: Job) -> tuple[int, str]:
         text = f"{job.title} {job.description}".lower()
         title = job.title.lower()
-        hits = [k for k in self.boost if k in text]
-        title_hits = [k for k in hits if k in title]
+        hits = [k for k in self.boost if self._contains_keyword(text, k)]
+        title_hits = [k for k in hits if self._contains_keyword(title, k)]
         score = 35 + 8 * min(len(hits), 5) + 12 * min(len(title_hits), 2)
         return min(score, 100), f"keyword match x{len(hits)}"
+
+    @staticmethod
+    def _contains_keyword(text: str, keyword: str) -> bool:
+        return re.search(
+            rf"(?<!\w){re.escape(keyword)}(?!\w)", text, re.IGNORECASE
+        ) is not None
 
 
 # ----------------------------------------------------------------------------
@@ -606,7 +659,8 @@ def drop_dead(session: requests.Session, jobs: list[Job], records: dict) -> list
 # email
 # ----------------------------------------------------------------------------
 def render_email(rows: list[tuple[Job, int, str]]) -> tuple[str, str, str]:
-    subject = f"[radar] {len(rows)} new internship(s), top score {rows[0][1]}"
+    top_score = max(score for _, score, _ in rows)
+    subject = f"[radar] {len(rows)} new internship(s), top score {top_score}"
     text_parts, html_rows = [], []
     for job, score, reason in rows:
         posted = (job.posted_at or "")[:10]
@@ -788,7 +842,7 @@ def main() -> int:
             candidates.append(job)
 
     candidates = drop_dead(make_session(), candidates, records)
-    candidates.sort(key=lambda j: records[j.key]["score"], reverse=True)
+    candidates = sort_candidates(candidates, records, cfg.get("tiers") or {})
     batch = candidates[: int(scfg.get("max_per_email", 40))]
 
     exit_code = 0
