@@ -3,6 +3,7 @@ from __future__ import annotations
 import hashlib
 import os
 from typing import Any, Sequence
+from urllib.parse import urlparse
 
 import requests
 
@@ -16,6 +17,7 @@ from jobradar.normalization import (
 from jobradar.providers.base import ProviderError
 
 SERPAPI_URL = "https://serpapi.com/search.json"
+
 
 class GoogleJobsProvider:
     name = "google_jobs"
@@ -91,18 +93,11 @@ class GoogleJobsProvider:
                 f"{company}|{title}|{location}".casefold().encode("utf-8")
             ).hexdigest()
 
-        apply_options = item.get("apply_options")
-        url = ""
-        if isinstance(apply_options, list):
-            url = next(
-                (
-                    option["link"]
-                    for option in apply_options
-                    if isinstance(option, dict) and isinstance(option.get("link"), str)
-                ),
-                "",
-            )
-        url = url or str(item.get("share_link") or "")
+        url = GoogleJobsProvider._select_apply_url(
+            item.get("apply_options"), item.get("share_link")
+        )
+        if not url:
+            return None
 
         work_mode = infer_work_mode(location, description)
         if extensions.get("work_from_home") is True:
@@ -122,3 +117,59 @@ class GoogleJobsProvider:
             posted_at=str(extensions.get("posted_at") or "") or None,
             source_job_id=str(raw_id),
         )
+
+    @staticmethod
+    def _select_apply_url(
+        apply_options: Any, share_link: Any
+    ) -> str:
+        options = list(apply_options) if isinstance(apply_options, list) else []
+        if isinstance(share_link, str):
+            options.append({"title": "", "link": share_link})
+
+        candidates: list[tuple[int, int, str]] = []
+        for index, option in enumerate(options):
+            if not isinstance(option, dict):
+                continue
+            link = option.get("link")
+            if not isinstance(link, str):
+                continue
+            parsed = urlparse(link)
+            host = (parsed.hostname or "").casefold().rstrip(".")
+            if parsed.scheme not in {"http", "https"} or not host:
+                continue
+
+            title = str(option.get("title") or "").casefold()
+            if _is_domain(host, "linkedin.com"):
+                priority = 1
+            elif _is_domain(host, "indeed.com") or _is_domain(
+                host, "indeed.co.in"
+            ):
+                priority = 2
+            elif _is_company_site_option(title):
+                priority = 0
+            else:
+                continue
+            candidates.append((priority, index, link))
+
+        return min(candidates)[2] if candidates else ""
+
+
+def _is_domain(host: str, domain: str) -> bool:
+    return host == domain or host.endswith(f".{domain}")
+
+
+def _is_company_site_option(title: str) -> bool:
+    company_site_labels = (
+        "company",
+        "company site",
+        "company website",
+        "employer site",
+        "employer website",
+        "career site",
+        "careers site",
+        "career page",
+        "careers page",
+        "official site",
+        "official website",
+    )
+    return any(label in title for label in company_site_labels)

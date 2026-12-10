@@ -99,7 +99,9 @@ def test_google_jobs_maps_salary_remote_and_apply_url():
             "company_name": "Example",
             "location": "Remote, India",
             "description": "Work with Python. Immediate joiners only.",
-            "apply_options": [{"title": "Company", "link": "https://example.com/apply"}],
+            "apply_options": [
+                {"title": "Company website", "link": "https://example.com/apply"}
+            ],
             "detected_extensions": {
                 "salary": "₹ 8-12 LPA",
                 "work_from_home": True,
@@ -113,6 +115,70 @@ def test_google_jobs_maps_salary_remote_and_apply_url():
     assert job.ctc_lpa == 10
     assert job.notice_period == "Immediate joiners"
     assert job.url == "https://example.com/apply"
+
+
+def test_google_jobs_prefers_company_site_over_linkedin_and_indeed():
+    job = GoogleJobsProvider._to_job(
+        {
+            "job_id": "g-2",
+            "title": "SWE Intern",
+            "company_name": "Acme",
+            "location": "Bengaluru, India",
+            "apply_options": [
+                {"title": "Apply on JobDekho", "link": "https://jobdekho.com/role"},
+                {"title": "Apply on Indeed", "link": "https://in.indeed.com/role"},
+                {"title": "Company website", "link": "https://careers.acme.example/role"},
+                {"title": "Apply on LinkedIn", "link": "https://www.linkedin.com/jobs/view/1"},
+            ],
+        }
+    )
+
+    assert job is not None
+    assert job.url == "https://careers.acme.example/role"
+
+
+@pytest.mark.parametrize(
+    "apply_option",
+    [
+        {"title": "Apply on LinkedIn", "link": "https://www.linkedin.com/jobs/view/1"},
+        {"title": "Apply on Indeed", "link": "https://in.indeed.com/viewjob?jk=1"},
+    ],
+)
+def test_google_jobs_accepts_linkedin_and_indeed(apply_option):
+    job = GoogleJobsProvider._to_job(
+        {
+            "job_id": "g-4",
+            "title": "SWE Intern",
+            "company_name": "Acme",
+            "location": "India",
+            "apply_options": [apply_option],
+        }
+    )
+
+    assert job is not None
+    assert job.url == apply_option["link"]
+
+
+@pytest.mark.parametrize(
+    "apply_option",
+    [
+        {"title": "Apply on JobDekho", "link": "https://jobdekho.com/role"},
+        {"title": "Apply on LinkedIn", "link": "https://careers.example.com/role"},
+        {"title": "Apply on Indeed", "link": "https://jobs.example.com/role"},
+    ],
+)
+def test_google_jobs_drops_unapproved_apply_links(apply_option):
+    job = GoogleJobsProvider._to_job(
+        {
+            "job_id": "g-3",
+            "title": "SWE Intern",
+            "company_name": "Acme",
+            "location": "India",
+            "apply_options": [apply_option],
+        }
+    )
+
+    assert job is None
 
 
 def test_google_jobs_errors_do_not_expose_api_key():

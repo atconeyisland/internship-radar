@@ -58,8 +58,10 @@ sources, plus one India-wide Google Jobs query per run. Add repository secrets
 `SMTP_USER`, `SMTP_PASSWORD`, and `MAIL_TO` for email, `SERPAPI_API_KEY` for
 Google Jobs, and optionally `GEMINI_API_KEY` for Gemini scoring. Without
 `SERPAPI_API_KEY`, Google Jobs is explicitly skipped and the other sources
-continue. The SerpApi query runs at most four times per day on the scheduled
-workflow; usage is subject to your account's quota. Add these under the
+continue. Google Jobs results are kept only when an application option points
+to the company site, LinkedIn, or Indeed. The SerpApi query runs at most four
+times per day on the scheduled workflow; usage is subject to your account's
+quota. Add these under the
 repository's **Settings → Secrets and variables → Actions**. You can trigger a
 run from the repository's **Actions** tab with **Run workflow**.
 Manual runs also make one Google Jobs request each, in addition to the scheduled
