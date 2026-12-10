@@ -8,20 +8,36 @@ sources:
   ashby: [atlan, certa, navi]
   simplify:
     - https://raw.githubusercontent.com/SimplifyJobs/Summer2027-Internships/dev/.github/scripts/listings.json
+  # One focused query per run; the 6-hour slot rotates through these groups.
   google_jobs:
     - >-
-      ("SDE intern" OR "SDE internship" OR "SWE intern" OR "SWE internship"
-      OR "software engineer intern" OR "software engineering internship"
-      OR "software developer intern" OR "software development intern"
-      OR "software dev intern" OR "engineering intern"
-      OR "full stack intern" OR "full-stack intern" OR "fullstack intern"
-      OR "backend intern" OR "back-end intern" OR "back end intern"
-      OR "frontend intern" OR "front-end intern" OR "front end intern"
-      OR "machine learning intern" OR "machine learning internship"
-      OR "ML intern" OR "AI intern" OR "data engineer intern"
-      OR "platform engineer intern" OR "DevOps intern" OR "SRE intern"
-      OR "application developer intern" OR "web developer intern"
-      OR "mobile developer intern" OR "Android intern" OR "iOS intern")
+      ("SDE intern" OR "SWE intern" OR "software engineer intern"
+      OR "software developer intern" OR "software dev intern"
+      OR "software engineering internship" OR "machine learning intern"
+      OR "ML intern" OR "AI intern")
+      (Google OR Microsoft OR Amazon OR Apple OR Meta OR NVIDIA OR Adobe
+      OR Uber OR Oracle OR Salesforce OR Cisco OR Intel OR Qualcomm)
+    - >-
+      ("software engineer intern" OR "software developer intern"
+      OR "software dev intern" OR "SDE intern" OR "SWE intern"
+      OR "full stack intern" OR "backend intern" OR "frontend intern"
+      OR "machine learning intern" OR "ML intern")
+      (Wipro OR Infosys OR TCS OR HCLTech OR "Tech Mahindra"
+      OR Accenture OR Capgemini OR Cognizant OR IBM OR Dell OR HP
+      OR "Hewlett Packard Enterprise")
+    - >-
+      ("software engineer intern" OR "software developer intern"
+      OR "embedded software intern" OR "machine learning intern"
+      OR "data engineer intern" OR "AI intern")
+      (Siemens OR Philips OR Bosch OR Honeywell OR "Schneider Electric"
+      OR "GE Healthcare" OR Ericsson OR Nokia OR Samsung
+      OR "Texas Instruments" OR AMD OR Arm OR Micron)
+    - >-
+      ("software engineer intern" OR "SDE intern" OR "SWE intern"
+      OR "full stack intern" OR "backend intern" OR "ML intern"
+      OR "platform engineer intern" OR "DevOps intern" OR "SRE intern")
+      (Atlassian OR SAP OR ServiceNow OR Bloomberg OR Stripe OR PayPal
+      OR VMware OR Broadcom OR Workday OR Netflix OR Walmart)
 
 filters:
   title_include: "\\b(intern|internship|co[- ]?op)\\b"

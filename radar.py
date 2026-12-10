@@ -284,8 +284,15 @@ FETCHERS = {
 def source_targets(kind: str, targets: list[str] | None) -> list[str]:
     configured = list(targets or [])
     if kind == "google_jobs" and len(configured) > 1:
-        log.warning("Google Jobs is limited to one query per run; ignoring extras")
-        return configured[:1]
+        now = now_utc()
+        six_hour_slot = now.date().toordinal() * 4 + now.hour // 6
+        query_index = six_hour_slot % len(configured)
+        log.info(
+            "Google Jobs query slot %d/%d selected",
+            query_index + 1,
+            len(configured),
+        )
+        return [configured[query_index]]
     return configured
 
 

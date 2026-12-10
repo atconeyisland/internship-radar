@@ -112,6 +112,11 @@ def test_fetch_all_skips_google_jobs_without_api_key(monkeypatch, caplog):
 
 def test_fetch_all_limits_google_jobs_to_one_query(monkeypatch):
     monkeypatch.setenv("SERPAPI_API_KEY", "test")
+    monkeypatch.setattr(
+        radar,
+        "now_utc",
+        lambda: datetime(2026, 12, 10, 0, 17, tzinfo=timezone.utc),
+    )
     test_session = Mock()
     searched = []
 
@@ -133,6 +138,18 @@ def test_fetch_all_limits_google_jobs_to_one_query(monkeypatch):
     assert failures == []
     assert total == 1
     assert searched == [("first query", "India")]
+
+
+def test_google_jobs_query_rotation_follows_six_hour_utc_slots(monkeypatch):
+    monkeypatch.setattr(
+        radar,
+        "now_utc",
+        lambda: datetime(2026, 12, 10, 12, 17, tzinfo=timezone.utc),
+    )
+
+    queries = ["global", "services", "engineering", "platform"]
+
+    assert radar.source_targets("google_jobs", queries) == ["engineering"]
 
 
 def test_filters(monkeypatch):

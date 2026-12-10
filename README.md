@@ -70,3 +70,6 @@ requests. Email results are ordered by `tiers.A`, then `tiers.B`, then
 India locations come first, then fit score. Edit `tiers.A` and
 `filters.preferred_locations` in `config.yaml` to change those preferences. Email
 subjects summarize the companies and number of roles in that digest.
+Google Jobs rotates through four focused role/company query groups, one per
+six-hour slot, to keep the scheduled search targeted without increasing the
+four-request daily schedule.
