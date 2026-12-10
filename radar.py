@@ -443,6 +443,7 @@ def sync_state(state: dict, jobs: list[Job]) -> list[Job]:
 
 
 COMPANY_SUFFIXES = {
+    "ag",
     "co",
     "corp",
     "corporation",
@@ -454,6 +455,8 @@ COMPANY_SUFFIXES = {
     "plc",
     "private",
     "pvt",
+    "nv",
+    "se",
 }
 
 
@@ -477,11 +480,32 @@ def company_tier_rank(company: str, tiers: dict) -> int:
     return 3
 
 
-def sort_candidates(candidates: list[Job], records: dict, tiers: dict) -> list[Job]:
+def location_priority(location: str, preferred_locations: list[str]) -> int:
+    normalized_location = location.casefold()
+    if any(
+        re.search(rf"\b{re.escape(city.casefold())}\b", normalized_location)
+        for city in preferred_locations
+    ):
+        return 0
+    if re.search(r"\bindia\b", normalized_location):
+        return 1
+    if re.search(r"\bremote\b", normalized_location):
+        return 2
+    return 3
+
+
+def sort_candidates(
+    candidates: list[Job],
+    records: dict,
+    tiers: dict,
+    preferred_locations: list[str] | None = None,
+) -> list[Job]:
+    preferred_locations = preferred_locations or []
     return sorted(
         candidates,
         key=lambda job: (
             company_tier_rank(job.company, tiers),
+            location_priority(job.location, preferred_locations),
             -records[job.key]["score"],
             job.company.casefold(),
             job.title.casefold(),
@@ -659,34 +683,92 @@ def drop_dead(session: requests.Session, jobs: list[Job], records: dict) -> list
 # email
 # ----------------------------------------------------------------------------
 def render_email(rows: list[tuple[Job, int, str]]) -> tuple[str, str, str]:
-    top_score = max(score for _, score, _ in rows)
-    subject = f"[radar] {len(rows)} new internship(s), top score {top_score}"
-    text_parts, html_rows = [], []
-    for job, score, reason in rows:
+    companies: list[str] = []
+    seen_companies: set[str] = set()
+    for job, _, _ in rows:
+        company = WS_RE.sub(" ", job.company).strip()[:40]
+        normalized_company = company.casefold()
+        if company and normalized_company not in seen_companies:
+            companies.append(company)
+            seen_companies.add(normalized_company)
+    if len(companies) > 2:
+        company_summary = f"{companies[0]}, {companies[1]} + {len(companies) - 2} more"
+    elif len(companies) == 2:
+        company_summary = f"{companies[0]} and {companies[1]}"
+    else:
+        company_summary = companies[0] if companies else "selected companies"
+
+    role_count = len(rows)
+    role_label = "role" if role_count == 1 else "roles"
+    subject = f"New postings from {company_summary} ({role_count} {role_label})"
+    text_parts = [
+        "INTERNSHIP RADAR",
+        f"New postings from {company_summary}",
+        f"{role_count} new {role_label}. Sorted by company priority, preferred India location, then fit score.",
+        "",
+    ]
+    html_cards = []
+    for index, (job, score, reason) in enumerate(rows, start=1):
         posted = (job.posted_at or "")[:10]
-        meta = " | ".join(x for x in (job.location, f"posted {posted}" if posted else "") if x)
         text_parts.append(
-            f"[{score}] {job.title} - {job.company}\n    {meta}\n    {reason}\n    {job.url}"
+            f"{index}. {job.title} - {job.company}\n"
+            f"   Location: {job.location or 'Not specified'}"
+            f"{f' | Posted: {posted}' if posted else ''}\n"
+            f"   Fit score: {score}/100\n"
+            f"   {reason}\n"
+            f"   Apply: {job.url}\n"
         )
         url = job.url if job.url.startswith(("http://", "https://")) else ""
-        link = (
-            f'<a href="{html.escape(url, quote=True)}">Apply</a>' if url else "n/a"
+        apply_link = (
+            f'<a href="{html.escape(url, quote=True)}" '
+            'style="display:inline-block;background:#2563eb;color:#fff;'
+            'padding:9px 14px;border-radius:6px;text-decoration:none;font-weight:bold">'
+            "Apply now</a>"
+            if url
+            else '<span style="color:#6b7280">Link unavailable</span>'
         )
-        html_rows.append(
-            "<tr>"
-            f'<td style="padding:6px;text-align:center"><b>{score}</b></td>'
-            f'<td style="padding:6px"><b>{html.escape(job.title)}</b><br>'
-            f"{html.escape(job.company)} &middot; {html.escape(meta)}<br>"
-            f'<span style="color:#555">{html.escape(reason)}</span></td>'
-            f'<td style="padding:6px">{link}</td>'
-            "</tr>"
+        location = html.escape(job.location or "Not specified")
+        posted_label = (
+            f'<span style="margin-left:10px">Posted: {html.escape(posted)}</span>'
+            if posted
+            else ""
         )
+        html_cards.append(
+            '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" '
+            'style="margin:0 0 14px;background:#fff;border:1px solid #e5e7eb;'
+            'border-radius:10px"><tr>'
+            '<td style="padding:18px">'
+            f'<div style="font-size:17px;font-weight:bold;color:#111827">'
+            f'{html.escape(job.title)}</div>'
+            f'<div style="margin-top:5px;color:#374151">{html.escape(job.company)}</div>'
+            f'<div style="margin-top:10px;color:#4b5563;font-size:13px">'
+            f'Location: {location}{posted_label}</div>'
+            f'<div style="margin-top:10px;color:#4b5563">{html.escape(reason)}</div>'
+            f'<div style="margin-top:14px">{apply_link}</div>'
+            '</td>'
+            f'<td valign="top" style="width:82px;padding:18px 14px;text-align:right">'
+            '<span style="display:inline-block;padding:6px 9px;border-radius:16px;'
+            'background:#ecfdf5;color:#047857;font-weight:bold;font-size:13px">'
+            f'{score}/100</span></td>'
+            '</tr></table>'
+        )
+    text_body = "\n".join(text_parts)
     html_body = (
-        '<table style="border-collapse:collapse;font-family:sans-serif;font-size:14px" '
-        'border="1" cellspacing="0">'
-        '<tr><th>Score</th><th>Role</th><th>Link</th></tr>' + "".join(html_rows) + "</table>"
+        '<!doctype html><html><body style="margin:0;padding:24px;background:#f3f4f6;'
+        'font-family:Arial,Helvetica,sans-serif;color:#111827">'
+        '<div style="max-width:720px;margin:0 auto">'
+        '<div style="padding:24px;background:#111827;color:#fff;border-radius:12px 12px 0 0">'
+        '<div style="font-size:12px;letter-spacing:1px;color:#93c5fd">INTERNSHIP RADAR</div>'
+        '<h1 style="margin:8px 0;font-size:24px">New internship postings</h1>'
+        f'<div style="color:#d1d5db">{role_count} new {role_label} from '
+        f'{html.escape(company_summary)}</div></div>'
+        '<div style="padding:18px;background:#f9fafb">'
+        + "".join(html_cards)
+        + '<div style="padding:8px 2px;color:#6b7280;font-size:12px">'
+        'Ordered by company priority, preferred India location, then fit score.'
+        '</div></div></div></body></html>'
     )
-    return subject, "\n\n".join(text_parts), html_body
+    return subject, text_body, html_body
 
 
 def send_email(subject: str, text_body: str, html_body: str) -> None:
@@ -842,7 +924,12 @@ def main() -> int:
             candidates.append(job)
 
     candidates = drop_dead(make_session(), candidates, records)
-    candidates = sort_candidates(candidates, records, cfg.get("tiers") or {})
+    candidates = sort_candidates(
+        candidates,
+        records,
+        cfg.get("tiers") or {},
+        (cfg.get("filters") or {}).get("preferred_locations") or [],
+    )
     batch = candidates[: int(scfg.get("max_per_email", 40))]
 
     exit_code = 0

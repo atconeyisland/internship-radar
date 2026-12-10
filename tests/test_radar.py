@@ -299,47 +299,59 @@ def test_keyword_scoring_matches_abbreviations_as_words():
 def test_email_render_sanitizes():
     job = radar.Job("a", "<Acme>", "1", "<Intern>", "R&D", "javascript://bad")
     subject, text, html = radar.render_email([(job, 70, "<strong>reason</strong>")])
-    assert "70" in subject
+    assert subject == "New postings from <Acme> (1 role)"
+    assert "70/100" in html
     assert "&lt;Acme&gt;" in html and "<Acme>" not in html
     assert "javascript://" not in html
 
 
 def test_company_tier_precedes_fit_score_and_normalizes_company_suffixes():
     preferred_one = radar.Job(
-        "ashby", "Google India Pvt. Ltd.", "1", "SWE Intern", "India", ""
+        "ashby", "Google India Pvt. Ltd.", "1", "SWE Intern", "Bengaluru, India", ""
     )
     preferred_two = radar.Job(
-        "greenhouse", "Microsoft Corporation", "2", "SDE Intern", "India", ""
+        "greenhouse", "Microsoft Corporation", "2", "SDE Intern", "Mumbai, India", ""
     )
-    other = radar.Job("lever", "Acme", "3", "Software Intern", "India", "")
+    other = radar.Job("lever", "Acme", "3", "Software Intern", "Hyderabad, India", "")
+    other_remote = radar.Job(
+        "ashby", "Startup", "4", "Backend Intern", "Mumbai, India", ""
+    )
     records = {
         preferred_one.key: {"score": 70},
         preferred_two.key: {"score": 80},
-        other.key: {"score": 99},
+        other.key: {"score": 60},
+        other_remote.key: {"score": 99},
     }
 
     ordered = radar.sort_candidates(
-        [other, preferred_one, preferred_two],
+        [other_remote, other, preferred_one, preferred_two],
         records,
         {"A": ["Google", "Microsoft"], "B": [], "C": []},
+        ["Hyderabad", "Bengaluru", "Bangalore", "Ahmedabad"],
     )
 
     assert [job.company for job in ordered] == [
-        "Microsoft Corporation",
         "Google India Pvt. Ltd.",
+        "Microsoft Corporation",
         "Acme",
+        "Startup",
     ]
 
 
-def test_email_subject_reports_maximum_score_after_company_priority_sort():
+def test_email_subject_summarizes_companies_and_role_count():
     global_company = radar.Job("a", "Google", "1", "SWE Intern", "India", "")
-    startup = radar.Job("b", "Acme", "2", "SWE Intern", "India", "")
+    second_company = radar.Job("b", "Siemens", "2", "SWE Intern", "India", "")
+    third_company = radar.Job("c", "Acme", "3", "SWE Intern", "India", "")
 
     subject, _, _ = radar.render_email(
-        [(global_company, 70, "good fit"), (startup, 99, "great fit")]
+        [
+            (global_company, 70, "good fit"),
+            (second_company, 99, "great fit"),
+            (third_company, 80, "good fit"),
+        ]
     )
 
-    assert "top score 99" in subject
+    assert subject == "New postings from Google, Siemens + 1 more (3 roles)"
 
 
 def test_dry_run_diagnostics_show_top_scores(capsys):

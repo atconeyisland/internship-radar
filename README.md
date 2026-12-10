@@ -66,5 +66,7 @@ repository's **Settings → Secrets and variables → Actions**. You can trigger
 run from the repository's **Actions** tab with **Run workflow**.
 Manual runs also make one Google Jobs request each, in addition to the scheduled
 requests. Email results are ordered by `tiers.A`, then `tiers.B`, then
-`tiers.C`, and finally unlisted companies; fit score breaks ties within a tier.
-The starter `tiers.A` list contains established global technology companies.
+`tiers.C`, and finally unlisted companies. Within each company tier, preferred
+India locations come first, then fit score. Edit `tiers.A` and
+`filters.preferred_locations` in `config.yaml` to change those preferences. Email
+subjects summarize the companies and number of roles in that digest.

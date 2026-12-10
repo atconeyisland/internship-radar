@@ -51,6 +51,7 @@ filters:
     - vadodara
     - bhubaneswar
     - chandigarh
+  preferred_locations: [Hyderabad, Bengaluru, Bangalore, Ahmedabad]
   # Only applies to the Simplify feed (values: software, hardware, ...). Empty = all.
   simplify_categories: [software]
   # ATS results are live; a wider window captures older listings still open on the board.
@@ -143,5 +144,35 @@ tiers:
     - Broadcom
     - Workday
     - Netflix
+    - Wipro
+    - Siemens
+    - Philips
+    - Koninklijke Philips
+    - Tata Consultancy Services
+    - TCS
+    - Infosys
+    - HCLTech
+    - Tech Mahindra
+    - Accenture
+    - Capgemini
+    - Cognizant
+    - Dell
+    - Dell Technologies
+    - HP
+    - Hewlett Packard Enterprise
+    - Lenovo
+    - Ericsson
+    - Nokia
+    - Texas Instruments
+    - AMD
+    - Arm
+    - Micron
+    - Bosch
+    - Honeywell
+    - Schneider Electric
+    - GE Healthcare
+    - Motorola Solutions
+    - Tata Elxsi
+    - Tata Technologies
   B: []
   C: []
