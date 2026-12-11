@@ -132,6 +132,20 @@
    "uk": "https://jobs.ascension.org/us/en/job/33927",
    "url": "https://jobs.ascension.org/us/en/job/33927"
   },
+  "simplify:BNSF Railway:cfb124ef-fcaf-413e-9659-e14ec78a9ee1": {
+   "company": "BNSF Railway",
+   "first_seen": "2026-12-11",
+   "fp": "c35edd041e2c61be",
+   "last_seen": "2026-12-11",
+   "location": "Remote in USA, Fort Worth, TX",
+   "reason": "keyword match x0",
+   "score": 35,
+   "scored_by": "keywords",
+   "status": "skipped",
+   "title": "Tech Intern",
+   "uk": "https://bnsf.jobs2web.com/job/remote-bnsf-tech-summer-intern-2027-(remote-us)-us-76131/1428273200",
+   "url": "https://bnsf.jobs2web.com/job/REMOTE-bnsf-tech-Summer-Intern-2027-(Remote-US)-US-76131/1428273200/?ats=successfactors"
+  },
   "simplify:Bask Health:60be7de4-e01f-4279-9e3b-cbba3d97c638": {
    "company": "Bask Health",
    "first_seen": "2026-12-10",
