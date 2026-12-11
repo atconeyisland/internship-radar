@@ -59,6 +59,20 @@
    "uk": "https://job-boards.eu.greenhouse.io/groww/jobs/5049076101",
    "url": "https://job-boards.eu.greenhouse.io/groww/jobs/5049076101"
   },
+  "lever:fampay:213870db-ddfd-4519-9a57-54691d89cca5": {
+   "company": "fampay",
+   "first_seen": "2026-12-11",
+   "fp": "bf930b70646a9cb4",
+   "last_seen": "2026-12-11",
+   "location": "Bengaluru",
+   "reason": "keyword match x0",
+   "score": 35,
+   "scored_by": "keywords",
+   "status": "skipped",
+   "title": "People Operations Intern",
+   "uk": "https://jobs.lever.co/fampay/213870db-ddfd-4519-9a57-54691d89cca5",
+   "url": "https://jobs.lever.co/fampay/213870db-ddfd-4519-9a57-54691d89cca5"
+  },
   "lever:fampay:bbbbbfd2-1855-4991-82d5-84ef57607c24": {
    "company": "fampay",
    "first_seen": "2026-12-10",
