@@ -336,6 +336,20 @@
    "uk": "https://caci.wd1.myworkdayjobs.com/external/job/437-denver-co/cleared-software-engineer-intern---summer-2027_331999",
    "url": "https://caci.wd1.myworkdayjobs.com/external/job/437-DENVER-CO/Cleared-Software-Engineer-Intern---Summer-2027_331999"
   },
+  "simplify:CareSource:77e6d126-6390-4314-bfaf-1b5bbba76a0e": {
+   "company": "CareSource",
+   "first_seen": "2026-12-16",
+   "fp": "83e8114be31e2dcc",
+   "last_seen": "2026-12-16",
+   "location": "Remote in USA",
+   "reason": "keyword match x1",
+   "score": 55,
+   "scored_by": "keywords",
+   "status": "skipped",
+   "title": "AI Healthcare Operations Intern",
+   "uk": "https://caresource.wd1.myworkdayjobs.com/caresource/job/remote/xmlname-2027-summer-internship-program---ai-healthcare-operations_r14126",
+   "url": "https://caresource.wd1.myworkdayjobs.com/caresource/job/Remote/XMLNAME-2027-Summer-Internship-Program---AI-Healthcare-Operations_R14126"
+  },
   "simplify:Cerence:60ea7bb5-3160-449a-9e8c-df9e0b2b6839": {
    "company": "Cerence",
    "first_seen": "2026-12-10",
@@ -457,6 +471,21 @@
    "title": "Software Engineer Intern",
    "uk": "https://talentmanagementsolution.wd3.myworkdayjobs.com/jonassoftwareusa/job/remote---usa/software-engineer---intern_r55584",
    "url": "https://talentmanagementsolution.wd3.myworkdayjobs.com/JonasSoftwareUSA/job/Remote---USA/Software-Engineer---Intern_R55584"
+  },
+  "simplify:Keyfactor:739ce7ec-5c96-4160-adaf-15327740f727": {
+   "company": "Keyfactor",
+   "first_seen": "2026-12-16",
+   "fp": "891b85fc4bc337bb",
+   "last_seen": "2026-12-16",
+   "location": "Remote in USA",
+   "reason": "keyword match x3",
+   "score": 83,
+   "scored_by": "keywords",
+   "sent_at": "2026-12-16T17:26:20+00:00",
+   "status": "sent",
+   "title": "Software Development Intern - Analytics & AI",
+   "uk": "https://job-boards.greenhouse.io/keyfactorinccampusrecruiting/jobs/6290647004",
+   "url": "https://job-boards.greenhouse.io/keyfactorinccampusrecruiting/jobs/6290647004"
   },
   "simplify:Lifeway:371f3fc2-df75-4478-a3c1-902ce972609f": {
    "company": "Lifeway",
