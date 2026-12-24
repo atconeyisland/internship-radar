@@ -41,12 +41,13 @@ sources:
 
 filters:
   title_include: "\\b(intern|internship|co[- ]?op)\\b"
-  title_exclude: "\\b(senior|staff|principal|manager|director|phd|mba|marketing|sales|recruit\\w*|legal|finance|hr)\\b"
-  # Include India-wide roles and remote roles worldwide; India is a whole-word match.
-  # City aliases cover ATS boards that omit the country; blank locations pass.
+  # Tune this list to exclude unrelated internship families.
+  title_exclude: "\\b(senior|staff|principal|manager|director|phd|mba|marketing|sales|recruit\\w*|legal|finance|hr|mechanical|civil|chemical|biomedical|content|design)\\b"
+  title_role_include: '(?i)\b(software|sde|swe|developer|engineer|engineering|backend|back-end|front-?end|full-?stack|data|ml|machine learning|ai|devops|cloud|platform|security|mobile|android|ios|qa|sdet|research)\b'
+  # Include India-wide roles and known Indian cities. Remote roles must explicitly
+  # identify India; unknown or blank locations are excluded.
   locations_include:
     - india
-    - remote
     - bengaluru
     - bangalore
     - hyderabad
@@ -70,60 +71,20 @@ filters:
   preferred_locations: [Hyderabad, Bengaluru, Bangalore, Ahmedabad]
   # Only applies to the Simplify feed (values: software, hardware, ...). Empty = all.
   simplify_categories: [software]
-  # ATS results are live; a wider window captures older listings still open on the board.
-  max_age_days: 90
+  max_age_hours: 24
+  day_precision_slack_hours: 0
+  unknown_date_policy: first_seen
 
-scoring:
-  provider: gemini          # gemini | keywords
-  # Use a Flash / Flash-Lite model ID listed in AI Studio (aistudio.google.com/rate-limit).
-  # Model names change; if the run says "model not found", update this line.
-  model: gemini-3.5-flash-lite
-  min_interval_seconds: 6   # spacing between calls to stay under the free per-minute limit
-  threshold: 60
-  max_llm_calls_per_run: 40 # the rest drains on later runs
-  max_per_email: 40
-  boost_keywords:
-    - software
-    - "software engineer"
-    - "software engineering"
-    - "software developer"
-    - "software development"
-    - "software dev"
-    - sde
-    - swe
-    - engineer
-    - engineering
-    - "full stack"
-    - full-stack
-    - fullstack
-    - backend
-    - back-end
-    - "back end"
-    - frontend
-    - front-end
-    - "front end"
-    - "machine learning"
-    - machine-learning
-    - ml
-    - "artificial intelligence"
-    - ai
-    - "data engineer"
-    - "data engineering"
-    - "platform engineer"
-    - devops
-    - sre
-    - "cloud engineer"
-    - "systems engineer"
-    - "web developer"
-    - "application developer"
-    - "mobile developer"
-    - android
-    - ios
-    - python
-    - java
-    - golang
-    - distributed
-    - infrastructure
+matching:
+  # TODO: edit this list with canonical names from skills_vocab.yaml
+  my_skills: []
+  min_signal: 3
+  description_chars: 15000
+
+email:
+  max_per_email: 100
+
+digest_sort: newest
 
 state:
   prune_days: 45

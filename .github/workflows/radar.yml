@@ -2,7 +2,7 @@ name: internship-radar
 
 on:
   schedule:
-    - cron: "17 */6 * * *"   # every 6 hours (UTC); GitHub may delay it a few minutes
+    - cron: "17 */3 * * *"   # every 3 hours (UTC); GitHub may delay it a few minutes
   workflow_dispatch:
 
 permissions:
@@ -28,7 +28,6 @@ jobs:
 
       - name: Run radar
         env:
-          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           SERPAPI_API_KEY: ${{ secrets.SERPAPI_API_KEY }}
           SMTP_USER: ${{ secrets.SMTP_USER }}
           SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}

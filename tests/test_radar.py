@@ -153,24 +153,26 @@ def test_google_jobs_query_rotation_follows_six_hour_utc_slots(monkeypatch):
 
 
 def test_filters(monkeypatch):
-    cfg = {"filters": {"title_include": r"\bintern(ship)?\b", "title_exclude": r"senior", "locations_include": ["remote", "india"], "simplify_categories": ["software"], "max_age_days": 45}}
+    cfg = {"filters": {"title_include": r"\bintern(ship)?\b", "title_exclude": r"senior", "locations_include": ["india", "bengaluru"], "simplify_categories": ["software"], "max_age_days": 45}}
     flt = radar.Filters(cfg)
-    assert flt.accept(radar.Job("a", "A", "1", "Software Intern", "", ""))
+    assert flt.accept(radar.Job("a", "A", "1", "Software Intern", "Bengaluru, India", ""))
     assert not flt.accept(radar.Job("a", "A", "2", "Senior Intern", "Remote", ""))
     assert not flt.accept(radar.Job("a", "A", "3", "Software Intern", "Paris", ""))
+    assert not flt.accept(radar.Job("a", "A", "6", "Software Intern", "", ""))
     old = (datetime.now(timezone.utc) - timedelta(days=46)).isoformat()
     assert not flt.accept(radar.Job("a", "A", "4", "Software Intern", "", "", posted_at=old))
     assert not flt.accept(radar.Job("simplify", "A", "5", "Software Intern", "", "", category="hardware"))
 
 
-def test_location_filter_matches_india_and_global_remote():
+def test_location_filter_requires_india_or_known_indian_city():
     flt = radar.Filters({"filters": {"locations_include": ["india", "bengaluru", "bangalore"]}})
     assert flt.accept(radar.Job("a", "Acme", "1", "Software Intern", "Hyderabad, India", ""))
     assert not flt.accept(radar.Job("a", "Acme", "2", "Software Intern", "Indianapolis, IN", ""))
     assert flt.accept(radar.Job("a", "Acme", "3", "Software Intern", "Bengaluru", ""))
-    assert flt.accept(radar.Job("a", "Acme", "4", "Software Intern", "", ""))
-    remote_filter = radar.Filters({"filters": {"locations_include": ["india", "remote"]}})
-    assert remote_filter.accept(radar.Job("a", "Acme", "5", "Software Intern", "Remote in USA", ""))
+    assert flt.accept(radar.Job("a", "Acme", "4", "Software Intern", "Remote, India", ""))
+    assert not flt.accept(radar.Job("a", "Acme", "5", "Software Intern", "Remote in USA", ""))
+    assert not flt.accept(radar.Job("a", "Acme", "6", "Software Intern", "Remote", ""))
+    assert not flt.accept(radar.Job("a", "Acme", "7", "Software Intern", "", ""))
 
 
 def test_url_key_and_fingerprint():
@@ -182,7 +184,7 @@ def test_url_key_and_fingerprint():
 
 
 def test_dedupe_by_fingerprint_and_url_key():
-    state = {"jobs": {}}
+    state = {"jobs": {}, "sources_seen": ["lever:Acme"]}
     first = radar.Job("lever", "Acme", "1", "SWE Intern", "Remote", "https://example.com/job/1")
     assert radar.sync_state(state, [first])[0].key == first.key
     crosspost = radar.Job("greenhouse", "Acme", "2", "SWE INTERN", "REMOTE", "https://example.com/other")
@@ -225,63 +227,6 @@ def test_state_prune_and_corrupt(tmp_path, monkeypatch):
         radar.load_state()
 
 
-def test_profile_change_requeues_only_skipped_scores():
-    state = {
-        "scoring_profile_hash": "old-profile-hash",
-        "jobs": {
-            "skipped": {"status": "skipped", "score": 5, "reason": "old", "scored_by": "gemini"},
-            "sent": {"status": "sent", "score": 90, "reason": "sent", "scored_by": "gemini"},
-            "pending": {"status": "pending"},
-        },
-    }
-    assert radar.refresh_profile_scores(state, "updated profile") == 1
-    assert state["jobs"]["skipped"] == {"status": "pending"}
-    assert state["jobs"]["sent"]["status"] == "sent"
-    assert state["jobs"]["sent"]["score"] == 90
-    assert radar.refresh_profile_scores(state, "updated profile") == 0
-
-
-def test_gemini_parse_variants():
-    score, reason = radar.Scorer._parse('text {"score": 72, "reason": "strong fit", "red_flags": ["location"]}')
-    assert score == 72 and "location" in reason
-    assert radar.Scorer._parse('{"score": 500, "reason": "top"}')[0] == 100
-    with pytest.raises(ValueError):
-        radar.Scorer._parse("not json")
-
-
-def test_gemini_429_then_success(monkeypatch):
-    scorer = radar.Scorer({"provider": "gemini", "model": "test-model", "min_interval_seconds": 0}, "profile")
-    success_payload = {
-        "candidates": [
-            {"content": {"parts": [{"text": '{"score":80,"reason":"fit","red_flags":[]}'}]}}
-        ]
-    }
-    responses = iter([FakeResponse(status=429), FakeResponse(success_payload)])
-    scorer.session.post = Mock(side_effect=lambda *a, **k: next(responses))
-    monkeypatch.setenv("GEMINI_API_KEY", "test")
-    monkeypatch.setattr(radar.time, "sleep", lambda _: None)
-    job = radar.Job("a", "Acme", "1", "Intern", "Remote", "")
-    assert scorer._gemini(job)[0] == 80
-
-
-def test_gemini_429_x3_and_403(monkeypatch):
-    monkeypatch.setattr(radar.time, "sleep", lambda _: None)
-    scorer = radar.Scorer({"provider": "gemini", "model": "test-model", "min_interval_seconds": 0}, "profile")
-    scorer.api_key = "test"
-    scorer.session.post = Mock(return_value=FakeResponse(status=429))
-    with pytest.raises(radar.RateLimited):
-        scorer._gemini(radar.Job("a", "A", "1", "Intern", "", ""))
-    scorer.session.post = Mock(return_value=FakeResponse(status=403, text="forbidden"))
-    with pytest.raises(radar.ConfigError):
-        scorer._gemini(radar.Job("a", "A", "1", "Intern", "", ""))
-
-
-def test_keyword_scoring_and_drain_across_runs(monkeypatch):
-    scorer = radar.Scorer({"provider": "keywords", "boost_keywords": ["python", "backend"]}, "")
-    job = radar.Job("a", "A", "1", "Backend Python Intern", "", "", "python backend")
-    assert scorer.score(job)[0] >= 60
-
-
 def test_config_title_filter_accepts_common_sde_and_ml_intern_titles():
     cfg = yaml.safe_load(radar.CONFIG_PATH.read_text(encoding="utf-8"))
     filters = radar.Filters(cfg)
@@ -302,57 +247,13 @@ def test_config_title_filter_accepts_common_sde_and_ml_intern_titles():
     )
 
 
-def test_keyword_scoring_matches_abbreviations_as_words():
-    scorer = radar.Scorer(
-        {"provider": "keywords", "boost_keywords": ["ml", "ai", "swe"]}, ""
-    )
-    irrelevant = radar.Job("a", "Acme", "1", "HTML Intern", "", "", "email available")
-    relevant = radar.Job("a", "Acme", "2", "ML Intern", "", "", "AI and SWE")
-
-    assert scorer.score(irrelevant)[0] == 35
-    assert scorer.score(relevant)[0] > scorer.score(irrelevant)[0]
-
-
 def test_email_render_sanitizes():
     job = radar.Job("a", "<Acme>", "1", "<Intern>", "R&D", "javascript://bad")
-    subject, text, html = radar.render_email([(job, 70, "<strong>reason</strong>")])
-    assert subject == "New postings from <Acme> (1 role)"
-    assert "70/100" in html
+    subject, text, html = radar.render_email([(job, {"match_pct": 70, "matched": ["python"], "missing": [], "freshness_label": "posted 2h ago"})])
+    assert subject == "[radar] 1 new internship in the last 24h"
+    assert "70% (1/1)" in html
     assert "&lt;Acme&gt;" in html and "<Acme>" not in html
     assert "javascript://" not in html
-
-
-def test_company_tier_precedes_fit_score_and_normalizes_company_suffixes():
-    preferred_one = radar.Job(
-        "ashby", "Google India Pvt. Ltd.", "1", "SWE Intern", "Bengaluru, India", ""
-    )
-    preferred_two = radar.Job(
-        "greenhouse", "Microsoft Corporation", "2", "SDE Intern", "Mumbai, India", ""
-    )
-    other = radar.Job("lever", "Acme", "3", "Software Intern", "Hyderabad, India", "")
-    other_remote = radar.Job(
-        "ashby", "Startup", "4", "Backend Intern", "Mumbai, India", ""
-    )
-    records = {
-        preferred_one.key: {"score": 70},
-        preferred_two.key: {"score": 80},
-        other.key: {"score": 60},
-        other_remote.key: {"score": 99},
-    }
-
-    ordered = radar.sort_candidates(
-        [other_remote, other, preferred_one, preferred_two],
-        records,
-        {"A": ["Google", "Microsoft"], "B": [], "C": []},
-        ["Hyderabad", "Bengaluru", "Bangalore", "Ahmedabad"],
-    )
-
-    assert [job.company for job in ordered] == [
-        "Google India Pvt. Ltd.",
-        "Microsoft Corporation",
-        "Acme",
-        "Startup",
-    ]
 
 
 def test_email_subject_summarizes_companies_and_role_count():
@@ -362,22 +263,13 @@ def test_email_subject_summarizes_companies_and_role_count():
 
     subject, _, _ = radar.render_email(
         [
-            (global_company, 70, "good fit"),
-            (second_company, 99, "great fit"),
-            (third_company, 80, "good fit"),
+            (global_company, {}),
+            (second_company, {}),
+            (third_company, {}),
         ]
     )
 
-    assert subject == "New postings from Google, Siemens + 1 more (3 roles)"
-
-
-def test_dry_run_diagnostics_show_top_scores(capsys):
-    job = radar.Job("greenhouse", "Acme", "1", "Software Intern", "Remote", "https://example.com/job")
-    records = {job.key: {"score": 55, "reason": "profile fit unclear"}}
-    radar.print_dry_run_diagnostics([job], records, 60)
-    output = capsys.readouterr().out
-    assert "No roles met the scoring threshold (60)" in output
-    assert "[55] Software Intern - Acme | profile fit unclear" in output
+    assert subject == "[radar] 3 new internships in the last 24h"
 
 
 def test_send_marks_sent_only_on_success(monkeypatch):
@@ -401,3 +293,29 @@ def test_dry_run_does_not_write_state(tmp_path, monkeypatch):
     radar.PROFILE_PATH.write_text("TODO", encoding="utf-8")
     monkeypatch.setattr(radar, "fetch_all", lambda cfg: ([], [], 0))
     assert radar.main.__name__ == "main"
+
+
+def test_freshness_exact_day_and_unknown_policy():
+    now = datetime(2026, 12, 24, 12, tzinfo=timezone.utc)
+    cfg = {"filters": {"max_age_hours": 24}}
+    fresh = radar.Job("x", "a", "1", "intern", "", "", posted_at=(now-timedelta(hours=23)).isoformat(), date_precision="exact")
+    stale = radar.Job("x", "a", "2", "intern", "", "", posted_at=(now-timedelta(hours=25)).isoformat(), date_precision="exact")
+    today = radar.Job("x", "a", "3", "intern", "", "", posted_at="2026-12-24T00:00:00+00:00", date_precision="day")
+    yesterday = radar.Job("x", "a", "4", "intern", "", "", posted_at="2026-12-23T00:00:00+00:00", date_precision="day")
+    assert radar.evaluate_freshness(fresh, now, None, cfg).fresh
+    assert not radar.evaluate_freshness(stale, now, None, cfg).fresh
+    assert radar.evaluate_freshness(today, now, None, cfg).fresh
+    assert not radar.evaluate_freshness(yesterday, now, None, cfg).fresh
+    cfg["filters"]["unknown_date_policy"] = "exclude"
+    assert not radar.evaluate_freshness(radar.Job("x", "a", "5", "intern", "", ""), now, now.isoformat(), cfg).fresh
+
+
+def test_keyword_matching_alias_and_java_boundary():
+    cfg = {"matching": {"my_skills": ["python", "java", "c++"], "min_signal": 1}}
+    job = radar.Job("x", "a", "1", "Python", "", "", "javascript and C++ plus Java")
+    matched, missing, pct = radar.match_job(job, cfg)
+    assert set(matched) == {"python", "java", "c++"}
+    js_only = radar.Job("x", "a", "2", "Intern", "", "", "javascript")
+    matched_js, missing_js, _ = radar.match_job(js_only, cfg)
+    assert "java" not in matched_js and "java" not in missing_js
+    assert pct == 75  # JavaScript is a separate posting skill, never a Java alias.

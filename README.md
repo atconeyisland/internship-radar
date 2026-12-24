@@ -73,3 +73,6 @@ subjects summarize the companies and number of roles in that digest.
 Google Jobs rotates through four focused role/company query groups, one per
 six-hour slot, to keep the scheduled search targeted without increasing the
 four-request daily schedule.
+Listings must name India or a recognized Indian city; generic worldwide remote,
+non-India, and unknown-location postings are excluded. Remote listings are kept
+only when their location explicitly identifies India.
