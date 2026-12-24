@@ -1,1 +1,58 @@
-{"jobs": {}}
+{
+ "jobs": {
+  "ashby:certa:9f7caf0b-46ff-49ab-ae78-62deadec106e": {
+   "company": "certa",
+   "date_precision": "exact",
+   "first_seen": "2026-12-24",
+   "first_seen_at": "2026-12-24T06:59:19+00:00",
+   "fp": "26146143546447fd",
+   "freshness_label": "posted 1368h ago",
+   "last_seen": "2026-12-24",
+   "location": "India",
+   "match_pct": 0,
+   "matched": [],
+   "missing": [
+    "figma",
+    "javascript",
+    "typescript"
+   ],
+   "posted_at": "2026-10-28T06:03:09.175+00:00",
+   "status": "expired",
+   "title": "Frontend Engineer - Internship",
+   "uk": "https://jobs.ashbyhq.com/certa/9f7caf0b-46ff-49ab-ae78-62deadec106e",
+   "url": "https://jobs.ashbyhq.com/certa/9f7caf0b-46ff-49ab-ae78-62deadec106e"
+  },
+  "simplify:Certa:f7843e36-e0e4-4531-866f-60aa4149321f": {
+   "company": "Certa",
+   "date_precision": "exact",
+   "first_seen": "2026-12-24",
+   "first_seen_at": "2026-12-24T06:59:19+00:00",
+   "fp": "691453d250f6fa8e",
+   "freshness_label": "posted 1368h ago",
+   "last_seen": "2026-12-24",
+   "location": "London, UK, Remote in India, SF, Jaipur, Rajasthan, India",
+   "match_pct": null,
+   "matched": [],
+   "missing": [],
+   "posted_at": "2026-10-28T06:29:00+00:00",
+   "status": "duplicate",
+   "title": "Frontend Engineer Intern",
+   "uk": "https://jobs.ashbyhq.com/certa/9f7caf0b-46ff-49ab-ae78-62deadec106e",
+   "url": "https://jobs.ashbyhq.com/certa/9f7caf0b-46ff-49ab-ae78-62deadec106e/application?embed=true"
+  }
+ },
+ "sources_seen": [
+  "ashby:atlan",
+  "ashby:certa",
+  "ashby:navi",
+  "google_jobs:(\"software engineer intern\" OR \"software developer intern\" OR \"software dev intern\" OR \"SDE intern\" OR \"SWE intern\" OR \"full stack intern\" OR \"backend intern\" OR \"frontend intern\" OR \"machine learning intern\" OR \"ML intern\") (Wipro OR Infosys OR TCS OR HCLTech OR \"Tech Mahindra\" OR Accenture OR Capgemini OR Cognizant OR IBM OR Dell OR HP OR \"Hewlett Packard Enterprise\")",
+  "greenhouse:druva",
+  "greenhouse:groww",
+  "greenhouse:inmobi",
+  "lever:cred",
+  "lever:fampay",
+  "lever:meesho",
+  "lever:zeta",
+  "simplify"
+ ]
+}
