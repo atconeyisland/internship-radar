@@ -171,6 +171,37 @@
    "uk": "https://in.linkedin.com/jobs/view/machine-learning-ai-intern-at-paypal-4505443021",
    "url": "https://in.linkedin.com/jobs/view/machine-learning-ai-intern-at-paypal-4505443021?utm_campaign=google_jobs_apply&utm_source=google_jobs_apply&utm_medium=organic"
   },
+  "google_jobs:Philips:eyJqb2JfdGl0bGUiOiJJbnRlcm4gLSBTb2Z0d2FyZSBEZXZlbG9wZXIiLCJjb21wYW55X25hbWUiOiJQaGlsaXBzIiwiaHRpZG9jaWQiOiJqQkNsaFlJS29kdW1iNHFYQUFBQUFBPT0iLCJ1dWxlIjoidytDQUlRSUNJRlNXNWthV0UiLCJnbCI6ImluIiwiaGwiOiJlbiIsImZjIjoiRXN3QkNvd0JRVVJFWWxkbFdVWnplWFZvU0RnM2FGbExRV3RITkZkWU5HVk1SakJXTURsdWNtVlpZVTVFWVVoUVJqa3ROemhTVW05S01tbHlkM00zTkRkMk1IaHRMV0pvYURGTmJVbHVXV1U1ZEhkMWFFVTRjRkZGVWtWWlRWaHlYelUxZVVOMllUUm1lbVpaZW5JNFRWUm1iSFpHWDJRMU1UaGxXV3hUVUhSS1NWSXlVbXg0WW1OMVZVVlNTM1Y2YlhjU0YzVTBNREpoTkZCRFQyTlFRMnRRU1ZCc09HbGZkMUYzR2lKQlNFNHdSVGRHY2t4dmFqTXRhRXBZWDBaTVRIQlBjRWMwUzI5MFJIcFZNVGhuIiwiZmN2IjoiMyIsImZjX2lkIjoiakJDbGhZSUtvZHVtYjRxWEFBQUFBQT09In0=": {
+   "company": "Philips",
+   "date_precision": "unknown",
+   "first_seen": "2026-12-31",
+   "first_seen_at": "2026-12-31T17:15:46+00:00",
+   "fp": "7cbc654728e6960a",
+   "freshness_label": "age unverified, first seen 0h ago",
+   "last_seen": "2026-12-31",
+   "location": "India",
+   "match_pct": 0,
+   "matched": [],
+   "missing": [
+    "agile",
+    "authentication",
+    "ci/cd",
+    "css",
+    "fastapi",
+    "git",
+    "html",
+    "javascript",
+    "microservices",
+    "observability",
+    "postgresql",
+    "python"
+   ],
+   "posted_at": "4 days ago",
+   "status": "duplicate",
+   "title": "Intern - Software Developer",
+   "uk": "https://in.indeed.com/viewjob",
+   "url": "https://in.indeed.com/viewjob?jk=2fb6319d49a01a33&utm_campaign=google_jobs_apply&utm_source=google_jobs_apply&utm_medium=organic"
+  },
   "google_jobs:Siemens:eyJqb2JfdGl0bGUiOiJTb2Z0d2FyZSBFbmdpbmVlciBJbnRlcm4iLCJjb21wYW55X25hbWUiOiJTaWVtZW5zIiwiaHRpZG9jaWQiOiJfU2JjcDNvUlB0bTV6VGlIQUFBQUFBPT0iLCJ1dWxlIjoidytDQUlRSUNJRlNXNWthV0UiLCJnbCI6ImluIiwiaGwiOiJlbiIsImZjIjoiRXN3QkNvd0JRVVJFWWxkbFdtYzNTRTlaWVdkMFRVdEZhR3h5VUhoT2NuUlhUM1ZLY1V0SVduUlJiWHBrWm1oUVluTmpjamRDT0hSeGRrNUlVVFEzUTNSRFMxOTFVSEZvZEZCNE0yNUtkRGt6ZWpGeU5uUjFUamhVYUVocmFqQkVlblpTWTB0S1lteDBjaTFYYm1reVkyNVpVRVJxZEd4VVVUUTBZVUpKUkhJMlNERllla3hRTjFvMFdTMTJaREEwYUZFU0YxVkVhekZoTlhWMVJFOHllbTEwYTFCMFNWOU5iVUZKR2lKQlNFNHdSVGRJT0ZOcVIwTlBNM0pEVHpoaU4zbGtTRUp0WW1WNE9WaGxORUYzIiwiZmN2IjoiMyIsImZjX2lkIjoiX1NiY3Azb1JQdG01elRpSEFBQUFBQT09In0=": {
    "company": "Siemens",
    "date_precision": "unknown",
